@@ -504,9 +504,9 @@ Navigate to `semiSeg/notebooks/` and run the phases in sequence:
 ## Authors & Citation
 
 ```bibtex
-@article{kandi2026mtbassl,
+@article{hemanth2026mtbassl,
   title={Multi-Task Boundary-Aware Semi-Supervised Learning for Simultaneous Lesion Segmentation and Multi-Class Neoplasm Classification on Epiluminescence Dermoscopy},
-  author={Kandi, Nithin and Co-Investigators},
+  author={Hemanth and Co-Investigators},
   year={2026},
   journal={Clinical Translational AI in Dermatology},
   volume={14},
