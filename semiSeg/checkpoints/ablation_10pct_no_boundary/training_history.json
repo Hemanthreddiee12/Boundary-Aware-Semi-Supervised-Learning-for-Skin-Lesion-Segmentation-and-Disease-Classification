@@ -1,0 +1,54 @@
+{
+  "best_epoch": 1,
+  "best_val_dice": 0.7495259896237799,
+  "history": {
+    "train_loss_sup": [
+      0.8749361011114988
+    ],
+    "train_loss_unsup": [
+      0.7118403925137087
+    ],
+    "train_loss_unsup_seg": [
+      0.607191345908425
+    ],
+    "train_loss_unsup_bound": [
+      0.0
+    ],
+    "train_loss_unsup_cls": [
+      0.5232452337037433
+    ],
+    "train_total_loss": [
+      0.8873380517417734
+    ],
+    "entropy_weight_mean": [
+      0.3117714480242946
+    ],
+    "val_loss": [
+      0.8007955056555728
+    ],
+    "val_dice": [
+      0.7495259896237799
+    ],
+    "val_iou": [
+      0.6418989256341406
+    ],
+    "val_precision": [
+      0.7604201955998198
+    ],
+    "val_recall": [
+      0.8549129950239304
+    ],
+    "val_boundary_f1": [
+      0.3133252293188521
+    ],
+    "val_cls_acc": [
+      0.5625832223701731
+    ],
+    "learning_rate": [
+      0.0003
+    ],
+    "epoch_times": [
+      387.5725917816162
+    ]
+  }
+}
