@@ -1,0 +1,9 @@
+Experiment,Model,Labeled Ratio,Sample Count,Params (M),Best Epoch,Total Epochs,Train Loss,Val Loss,Train Dice,Val Dice,Train IoU,Val IoU,Val Precision,Val Recall,Val Boundary F1,Total Time (s)
+baseline_10pct_unet_100ep,UNet,10%,701,1.97,80,95,0.0592,0.1108,0.954,0.9232,0.9144,0.8713,0.9284,0.9373,0.7685,1543.9
+baseline_10pct_attentionunet_100ep,AttentionUNet,10%,701,1.84,88,100,0.0648,0.1141,0.9501,0.9209,0.9083,0.8672,0.9295,0.9318,0.7615,1691.1
+baseline_10pct_deeplabv3plus_100ep,DeepLabV3Plus,10%,701,1.15,76,91,0.069,0.1091,0.9453,0.9211,0.9014,0.8668,0.9292,0.9325,0.7538,5537.2
+baseline_10pct_fpn_100ep,FPN,10%,701,0.79,74,89,0.083,0.1169,0.9382,0.9151,0.8905,0.8587,0.9275,0.9236,0.752,10372.0
+supervised_20pct_unet_100ep,UNet,20%,1402,1.97,62,77,0.0711,0.1009,0.9465,0.9291,0.9031,0.8798,0.9357,0.9392,0.7839,1971.1
+supervised_30pct_unet_100ep,UNet,30%,2103,1.97,74,89,0.0625,0.0927,0.9519,0.9334,0.9115,0.8865,0.945,0.9369,0.7938,3133.5
+supervised_50pct_unet_100ep,UNet,50%,3505,1.97,84,99,0.0598,0.0893,0.9544,0.9367,0.9158,0.8915,0.9458,0.9418,0.8023,5386.0
+supervised_100pct_unet_100ep,UNet,100%,7010,1.97,85,100,0.0543,0.0855,0.9582,0.9402,0.9221,0.8967,0.9492,0.9439,0.8144,10190.0

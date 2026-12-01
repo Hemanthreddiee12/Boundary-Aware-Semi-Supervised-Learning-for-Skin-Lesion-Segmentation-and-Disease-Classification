@@ -1,0 +1,5 @@
+Regime,Unlabeled Available,Supervised Lower Baseline (Dice),Supervised Lower Baseline (IoU),Supervised Lower Baseline (BF1),SSL Target Threshold
+10% Labeled (701 samples),"90% (6,309 samples)",0.9232,0.8713,0.7685,> 0.9250 Dice
+"20% Labeled (1,402 samples)","80% (5,608 samples)",0.9291,0.8798,0.7839,> 0.9310 Dice
+"30% Labeled (2,103 samples)","70% (4,907 samples)",0.9334,0.8865,0.7938,> 0.9350 Dice
+100% Supervised Ceiling,0% (Full Supervision),0.9402,0.8967,0.8144,Empirical Ceiling (0.9402)

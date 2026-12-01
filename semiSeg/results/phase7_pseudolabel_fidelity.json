@@ -1,0 +1,12 @@
+{
+  "num_samples_analyzed": 300,
+  "static_tau_boundary_retention_pct": 79.60273133268704,
+  "static_tau_boundary_dropped_pct": 20.39726866731296,
+  "entropy_adaptive_boundary_retention_pct": 100.0,
+  "boundary_retention_recovery_pct": 20.39726866731296,
+  "pseudolabel_dice": 0.921187024367483,
+  "pseudolabel_iou": 0.8693532128083078,
+  "pseudolabel_precision": 0.9393463448474282,
+  "pseudolabel_recall": 0.9240960008219669,
+  "pseudolabel_boundary_f1": 0.7790822355370772
+}

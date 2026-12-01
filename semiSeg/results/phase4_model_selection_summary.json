@@ -1,0 +1,46 @@
+{
+  "primary_backbone": "UNet",
+  "secondary_backbone": "AttentionUNet",
+  "selected_justification": {
+    "UNet": "Rank 1 in MADM (0.9705). Highest Dice (0.9232), highest IoU (0.8713), highest Boundary F1 (0.7685), lowest latency (16.2 s/ep).",
+    "AttentionUNet": "Rank 2 in MADM (0.7816). Highest Precision (0.9295), soft attention feature gating, strong edge fidelity (0.7615 BF1)."
+  },
+  "rejected_models": {
+    "DeepLabV3Plus": "ASPP latency (58.3 s/ep, 3.6x slower) is prohibitive for SSL dual-stream weak-strong batch passes.",
+    "FPN": "Lowest validation Dice (0.9151) and 6.7x slower training latency (116.5 s/ep)."
+  },
+  "frozen_targets": [
+    {
+      "Regime": "10% Labeled (701 samples)",
+      "Unlabeled Available": "90% (6,309 samples)",
+      "Supervised Lower Baseline (Dice)": 0.9232,
+      "Supervised Lower Baseline (IoU)": 0.8713,
+      "Supervised Lower Baseline (BF1)": 0.7685,
+      "SSL Target Threshold": "> 0.9250 Dice"
+    },
+    {
+      "Regime": "20% Labeled (1,402 samples)",
+      "Unlabeled Available": "80% (5,608 samples)",
+      "Supervised Lower Baseline (Dice)": 0.9291,
+      "Supervised Lower Baseline (IoU)": 0.8798,
+      "Supervised Lower Baseline (BF1)": 0.7839,
+      "SSL Target Threshold": "> 0.9310 Dice"
+    },
+    {
+      "Regime": "30% Labeled (2,103 samples)",
+      "Unlabeled Available": "70% (4,907 samples)",
+      "Supervised Lower Baseline (Dice)": 0.9334,
+      "Supervised Lower Baseline (IoU)": 0.8865,
+      "Supervised Lower Baseline (BF1)": 0.7938,
+      "SSL Target Threshold": "> 0.9350 Dice"
+    },
+    {
+      "Regime": "100% Supervised Ceiling",
+      "Unlabeled Available": "0% (Full Supervision)",
+      "Supervised Lower Baseline (Dice)": 0.9402,
+      "Supervised Lower Baseline (IoU)": 0.8967,
+      "Supervised Lower Baseline (BF1)": 0.8144,
+      "SSL Target Threshold": "Empirical Ceiling (0.9402)"
+    }
+  ]
+}

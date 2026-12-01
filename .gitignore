@@ -1,0 +1,30 @@
+# Python & Jupyter caches
+__pycache__/
+*.py[cod]
+*$py.class
+.ipynb_checkpoints/
+.pytest_cache/
+
+# OS & Editor artifacts
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Exclude bulk HAM10000 dataset (2.64 GB) — keep 7 curated demo cases for the CAD app
+images/*
+!images/ISIC_0024310.jpg
+!images/ISIC_0024331.jpg
+!images/ISIC_0024329.jpg
+!images/ISIC_0024306.jpg
+!images/ISIC_0024312.jpg
+!images/ISIC_0024318.jpg
+!images/ISIC_0024370.jpg
+
+masks/*
+!masks/ISIC_0024310_segmentation.png
+!masks/ISIC_0024331_segmentation.png
+!masks/ISIC_0024329_segmentation.png
+!masks/ISIC_0024306_segmentation.png
+!masks/ISIC_0024312_segmentation.png
+!masks/ISIC_0024318_segmentation.png
+!masks/ISIC_0024370_segmentation.png

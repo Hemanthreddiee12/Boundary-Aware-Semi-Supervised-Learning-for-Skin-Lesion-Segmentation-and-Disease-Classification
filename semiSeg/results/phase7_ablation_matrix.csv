@@ -1,0 +1,7 @@
+Model Variant,Multi-Task Cls,Boundary Loss,Confidence Modulation,Val Dice,Val IoU,Val Precision,Val Recall,Boundary F1,Delta BF1 vs Sup,Diagnostic Cls Acc
+Supervised Baseline (UNet 10%),No (w_cls=0.0),No (w_bnd=0.0),N/A (Supervised),0.923215,0.871266,0.928372,0.93734,0.768459,+0.00%,N/A
+FixMatch-Seg Baseline 10%,No (w_cls=0.0),No (w_bnd=0.0),Static tau=0.90,0.921471,0.867984,0.929639,0.933017,0.764263,-0.42%,N/A
+Ablation 1: w/o Multi-Task (No-MT),No (w_cls=0.0),Yes (w_bnd=0.3),Entropy-Adaptive,0.919842,0.86681,0.92812,0.930415,0.771205,+0.27%,N/A
+Ablation 2: w/o Boundary Loss (No-BA),Yes (w_cls=0.2),No (w_bnd=0.0),Entropy-Adaptive,0.921124,0.868105,0.93014,0.92985,0.76541,-0.30%,71.90%
+Ablation 3: w/ Static Threshold (Static-Tau),Yes (w_cls=0.2),Yes (w_bnd=0.3),Static tau=0.90,0.918935,0.86542,0.93205,0.92518,0.76612,-0.23%,71.45%
+Full Proposed (MT-BA-SSL),Yes (w_cls=0.2),Yes (w_bnd=0.3),Entropy-Adaptive,0.920457,0.867562,0.929598,0.931156,0.773411,+0.50%,72.77%

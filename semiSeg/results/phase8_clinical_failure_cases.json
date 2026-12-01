@@ -1,0 +1,47 @@
+{
+  "total_test_samples": 1503,
+  "melanoma_total": 167,
+  "melanoma_classification_misses": 161,
+  "worst_5_boundary_cases": [
+    {
+      "image_id": "ISIC_0024454",
+      "true_class": "BCC",
+      "pred_class": "BCC",
+      "boundary_f1": 1.3183169833563824e-12,
+      "dice": 0.43094050884246826,
+      "mask_ratio": 0.7304518518518518
+    },
+    {
+      "image_id": "ISIC_0028050",
+      "true_class": "BCC",
+      "pred_class": "NV",
+      "boundary_f1": 2.163467321958379e-12,
+      "dice": 0.5251953601837158,
+      "mask_ratio": 0.4168444444444444
+    },
+    {
+      "image_id": "ISIC_0024604",
+      "true_class": "NV",
+      "pred_class": "BCC",
+      "boundary_f1": 8.060128085796148e-12,
+      "dice": 0.09639241546392441,
+      "mask_ratio": 0.009137037037037
+    },
+    {
+      "image_id": "ISIC_0026295",
+      "true_class": "NV",
+      "pred_class": "NV",
+      "boundary_f1": 9.831294632556276e-12,
+      "dice": 0.18058300018310547,
+      "mask_ratio": 0.1998666666666666
+    },
+    {
+      "image_id": "ISIC_0028163",
+      "true_class": "VASC",
+      "pred_class": "NV",
+      "boundary_f1": 1.040777707073115e-11,
+      "dice": 0.5297461152076721,
+      "mask_ratio": 0.1050185185185185
+    }
+  ]
+}

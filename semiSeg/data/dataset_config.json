@@ -1,0 +1,66 @@
+{
+  "seed": 42,
+  "image_size": [
+    256,
+    256
+  ],
+  "normalization": {
+    "mean": [
+      0.485,
+      0.456,
+      0.406
+    ],
+    "std": [
+      0.229,
+      0.224,
+      0.225
+    ]
+  },
+  "splits": {
+    "total_samples": 10015,
+    "train_samples": 7010,
+    "val_samples": 1502,
+    "test_samples": 1503,
+    "train_ratio": 0.7,
+    "val_ratio": 0.15,
+    "test_ratio": 0.15
+  },
+  "classes": {
+    "names": [
+      "AKIEC",
+      "BCC",
+      "BKL",
+      "DF",
+      "MEL",
+      "NV",
+      "VASC"
+    ],
+    "count": 7
+  },
+  "ssl_partitions": {
+    "10_90": {
+      "labeled_count": 701,
+      "unlabeled_count": 6309,
+      "labeled_file": "labeled_10.csv",
+      "unlabeled_file": "unlabeled_90.csv"
+    },
+    "20_80": {
+      "labeled_count": 1402,
+      "unlabeled_count": 5608,
+      "labeled_file": "labeled_20.csv",
+      "unlabeled_file": "unlabeled_80.csv"
+    },
+    "30_70": {
+      "labeled_count": 2103,
+      "unlabeled_count": 4907,
+      "labeled_file": "labeled_30.csv",
+      "unlabeled_file": "unlabeled_70.csv"
+    },
+    "50_50": {
+      "labeled_count": 3505,
+      "unlabeled_count": 3505,
+      "labeled_file": "labeled_50.csv",
+      "unlabeled_file": "unlabeled_50.csv"
+    }
+  }
+}

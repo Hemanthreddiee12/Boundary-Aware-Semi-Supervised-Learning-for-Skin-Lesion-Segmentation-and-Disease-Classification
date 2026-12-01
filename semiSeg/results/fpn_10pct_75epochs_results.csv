@@ -1,0 +1,2 @@
+Model,Labeled Ratio,Epochs,Sample Count,Val Dice,Val IoU,Val Precision,Val Recall,Boundary F1,Params (M),Best Epoch,Train Time (s)
+FPN,10%,75,701,0.9143755550080157,0.8582099942450828,0.9222914887235519,0.9281651815201374,0.7516050731882136,0.79,69,10320.1

@@ -1,0 +1,6 @@
+Supervision Regime,Method,Val Dice,Val IoU,Val Precision,Val Recall,Boundary F1,Dice Delta (vs Sup),Boundary F1 Delta (vs Sup),Disease Cls Acc
+10% Labeled,Supervised Baseline (UNet),0.923215,0.871266,0.928372,0.937340,0.768459,Baseline,Baseline,N/A
+10% Labeled,Pseudo-Labeling (tau=0.90),0.921812,0.867863,0.927236,0.932418,0.763043,-0.001403,-0.005416,N/A
+10% Labeled,Mean Teacher (alpha=0.99),0.922232,0.868847,0.929114,0.930412,0.765096,-0.000983,-0.003363,N/A
+10% Labeled,FixMatch-Seg,0.921471,0.867984,0.929639,0.933017,0.764263,-0.001744,-0.004196,N/A
+10% Labeled,PROPOSED METHOD (MT-BA-SSL),0.920457,0.867562,0.929598,0.931156,0.773411,-0.002758,+0.004952,72.77%

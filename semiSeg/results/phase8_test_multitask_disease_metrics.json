@@ -1,0 +1,120 @@
+{
+  "overall_accuracy": 0.7465069860279441,
+  "macro_roc_auc": 0.8806964929214648,
+  "per_class_metrics": {
+    "AKIEC": {
+      "Full Name": "Actinic Keratosis (Pre-cancerous)",
+      "ROC-AUC": 0.953134211043427,
+      "Sensitivity (Recall)": 0.4489795918367347,
+      "Specificity": 0.9759284731774416,
+      "Support": 49
+    },
+    "BCC": {
+      "Full Name": "Basal Cell Carcinoma (Malignant)",
+      "ROC-AUC": 0.9518588003861497,
+      "Sensitivity (Recall)": 0.44155844155844154,
+      "Specificity": 0.982468443197756,
+      "Support": 77
+    },
+    "BKL": {
+      "Full Name": "Benign Keratosis",
+      "ROC-AUC": 0.8672872219957423,
+      "Sensitivity (Recall)": 0.40606060606060607,
+      "Specificity": 0.9648729446935725,
+      "Support": 165
+    },
+    "DF": {
+      "Full Name": "Dermatofibroma (Benign)",
+      "ROC-AUC": 0.7947510094212651,
+      "Sensitivity (Recall)": 0.0,
+      "Specificity": 1.0,
+      "Support": 17
+    },
+    "MEL": {
+      "Full Name": "Melanoma (Malignant)",
+      "ROC-AUC": 0.8482466205313924,
+      "Sensitivity (Recall)": 0.38323353293413176,
+      "Specificity": 0.938622754491018,
+      "Support": 167
+    },
+    "NV": {
+      "Full Name": "Melanocytic Nevus (Benign)",
+      "ROC-AUC": 0.9038545387633955,
+      "Sensitivity (Recall)": 0.9294234592445328,
+      "Specificity": 0.613682092555332,
+      "Support": 1006
+    },
+    "VASC": {
+      "Full Name": "Vascular Lesion (Benign)",
+      "ROC-AUC": 0.8457430483088821,
+      "Sensitivity (Recall)": 0.0,
+      "Specificity": 1.0,
+      "Support": 22
+    }
+  },
+  "confusion_matrix": [
+    [
+      22,
+      6,
+      8,
+      0,
+      9,
+      4,
+      0
+    ],
+    [
+      13,
+      34,
+      7,
+      0,
+      3,
+      20,
+      0
+    ],
+    [
+      9,
+      8,
+      67,
+      0,
+      26,
+      55,
+      0
+    ],
+    [
+      2,
+      0,
+      2,
+      0,
+      0,
+      13,
+      0
+    ],
+    [
+      6,
+      3,
+      10,
+      0,
+      64,
+      84,
+      0
+    ],
+    [
+      4,
+      8,
+      18,
+      0,
+      41,
+      935,
+      0
+    ],
+    [
+      1,
+      0,
+      2,
+      0,
+      3,
+      16,
+      0
+    ]
+  ]
+}
