@@ -48,16 +48,19 @@ class SobelBoundaryExtractor(nn.Module):
         self.register_buffer('kernel_y', ky)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        kx = self.kernel_x.to(device=x.device, dtype=x.dtype)
-        ky = self.kernel_y.to(device=x.device, dtype=x.dtype)
+        # Compute in float32 so 1e-12/1e-7 never underflow to 0 under FP16 CUDA AMP
+        in_dtype = x.dtype
+        xf = x.float()
+        kx = self.kernel_x.to(device=xf.device, dtype=torch.float32)
+        ky = self.kernel_y.to(device=xf.device, dtype=torch.float32)
         if self.padding_mode == 'zero':
-            gx = F.conv2d(x, kx, padding=1)
-            gy = F.conv2d(x, ky, padding=1)
+            gx = F.conv2d(xf, kx, padding=1)
+            gy = F.conv2d(xf, ky, padding=1)
         elif self.padding_mode == 'valid':
-            gx = F.conv2d(x, kx, padding=0)
-            gy = F.conv2d(x, ky, padding=0)
+            gx = F.conv2d(xf, kx, padding=0)
+            gy = F.conv2d(xf, ky, padding=0)
         else:
-            x_pad = F.pad(x, (1, 1, 1, 1), mode=self.padding_mode)
+            x_pad = F.pad(xf, (1, 1, 1, 1), mode=self.padding_mode)
             gx = F.conv2d(x_pad, kx, padding=0)
             gy = F.conv2d(x_pad, ky, padding=0)
 
@@ -70,7 +73,7 @@ class SobelBoundaryExtractor(nn.Module):
             edge = torch.where(g2 > 0.0, torch.sqrt(safe_g2 + 1e-12), torch.zeros_like(g2))
         else:  # 'floor_sub'
             edge = torch.clamp(torch.sqrt(g2 + 1e-7) - (1e-7 ** 0.5), min=0.0)
-        return torch.clamp(edge, 0.0, 1.0)
+        return torch.clamp(edge, 0.0, 1.0).to(dtype=in_dtype if in_dtype == torch.float32 else torch.float32)
 
 
 class MorphologicalBoundaryExtractor(nn.Module):
@@ -118,11 +121,13 @@ class BoundaryDiceLoss(nn.Module):
         super().__init__()
         self.smooth = smooth
         self.operator = operator.lower()
+        self.norm_mode = norm_mode.lower()
+        self.padding_mode = padding_mode.lower()
         self.dice_mode = dice_mode.lower()
         if self.dice_mode not in ('linear', 'squared'):
             raise ValueError(f"Unknown dice_mode: {dice_mode}. Choose 'linear' or 'squared'.")
         if self.operator == 'sobel':
-            self.extractor = SobelBoundaryExtractor(norm_mode=norm_mode, padding_mode=padding_mode)
+            self.extractor = SobelBoundaryExtractor(norm_mode=self.norm_mode, padding_mode=self.padding_mode)
         elif self.operator == 'morphological':
             self.extractor = MorphologicalBoundaryExtractor()
         elif self.operator == 'laplacian':
@@ -131,8 +136,9 @@ class BoundaryDiceLoss(nn.Module):
             raise ValueError(f"Unknown boundary operator: {operator}. Choose 'sobel', 'morphological', or 'laplacian'.")
 
     def forward(self, pred_probs: torch.Tensor, target_masks: torch.Tensor) -> torch.Tensor:
-        pred_edges = self.extractor(pred_probs)
-        target_edges = self.extractor(target_masks.float())
+        # Compute boundary maps and reduction strictly in float32 for FP16 AMP numerical safety
+        pred_edges = self.extractor(pred_probs.float()).float()
+        target_edges = self.extractor(target_masks.float()).float()
 
         intersection = (pred_edges * target_edges).sum(dim=(2, 3))
         if self.dice_mode == 'squared':
@@ -216,6 +222,9 @@ class MultiTaskLoss(nn.Module):
         cls_weight: float = 0.2,
         label_smoothing: float = 0.05,
         boundary_operator: str = 'sobel',
+        boundary_norm_mode: str = 'legacy_eps',
+        boundary_padding_mode: str = 'zero',
+        boundary_dice_mode: str = 'linear',
         cls_class_weights: Optional[torch.Tensor] = None
     ):
         super().__init__()
@@ -226,7 +235,12 @@ class MultiTaskLoss(nn.Module):
 
         self.bce_fn = nn.BCEWithLogitsLoss()
         self.dice_fn = DiceLoss(from_logits=False)
-        self.boundary_fn = BoundaryDiceLoss(operator=boundary_operator)
+        self.boundary_fn = BoundaryDiceLoss(
+            operator=boundary_operator,
+            norm_mode=boundary_norm_mode,
+            padding_mode=boundary_padding_mode,
+            dice_mode=boundary_dice_mode,
+        )
         self.cls_fn = nn.CrossEntropyLoss(weight=cls_class_weights, label_smoothing=label_smoothing)
 
     def forward(

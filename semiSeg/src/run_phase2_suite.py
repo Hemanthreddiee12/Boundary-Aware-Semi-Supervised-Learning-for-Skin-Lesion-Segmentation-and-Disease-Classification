@@ -303,8 +303,15 @@ def train_supervised_run(
             boundary_weight=cfg.get("boundary_weight", 0.0),
             cls_weight=cfg.get("cls_weight", 0.2),
             boundary_operator=cfg.get("boundary_operator", "sobel"),
+            boundary_norm_mode=cfg.get("boundary_norm_mode", "safe_zero"),
+            boundary_padding_mode=cfg.get("boundary_padding_mode", "replicate"),
+            boundary_dice_mode=cfg.get("boundary_dice_mode", "squared"),
             cls_class_weights=cls_w,
         ).to(device)
+        if cfg.get("boundary_operator", "sobel") == "sobel":
+            assert crit_mt.boundary_fn.extractor.norm_mode == cfg.get("boundary_norm_mode", "safe_zero")
+            assert crit_mt.boundary_fn.extractor.padding_mode == cfg.get("boundary_padding_mode", "replicate")
+            assert crit_mt.boundary_fn.dice_mode == cfg.get("boundary_dice_mode", "squared")
         crit_focal = MultiClassFocalLoss(gamma=2.0, alpha=cls_w, label_smoothing=0.05).to(device)
     else:
         crit_seg = BCEDiceLoss().to(device)
@@ -409,6 +416,9 @@ def train_supervised_run(
         "epochs": cfg["epochs"], "best_epoch": int(best_ep), "train_time_sec": round(elapsed, 2),
         "sec_per_epoch": round(elapsed / max(cfg["epochs"] - start_ep + 1, 1), 3),
         "peak_gpu_mb": round(peak_mb, 1),
+        "boundary_norm_mode": cfg.get("boundary_norm_mode", "safe_zero"),
+        "boundary_padding_mode": cfg.get("boundary_padding_mode", "replicate"),
+        "boundary_dice_mode": cfg.get("boundary_dice_mode", "squared"),
         "is_smoke_test": bool(cfg.get("is_smoke_test", False)),
         "is_pilot": bool(cfg.get("is_pilot", False)),
         "git_commit": cfg.get("git_commit", "unknown"),
@@ -477,19 +487,28 @@ def train_ssl_run(
             entropy_min_weight=cfg.get("entropy_min_weight", 0.20),
             weighting_mode=cfg.get("weighting_mode", "entropy_exp"),
             boundary_operator=cfg.get("boundary_operator", "sobel"),
+            boundary_norm_mode=cfg.get("boundary_norm_mode", "safe_zero"),
+            boundary_padding_mode=cfg.get("boundary_padding_mode", "replicate"),
+            boundary_dice_mode=cfg.get("boundary_dice_mode", "squared"),
             use_ema=cfg.get("use_ema", True),
             ema_alpha=cfg.get("ema_alpha", 0.99),
             threshold=cfg.get("threshold", 0.90),
             use_amp=use_amp,
             boundary_target_mode=cfg.get("boundary_target_mode", "soft"),
         )
+        if cfg.get("boundary_operator", "sobel") == "sobel":
+            for bfn in (trainer.criterion_sup.boundary_fn, trainer.boundary_fn):
+                assert bfn.extractor.norm_mode == cfg.get("boundary_norm_mode", "safe_zero")
+                assert bfn.extractor.padding_mode == cfg.get("boundary_padding_mode", "replicate")
+                assert bfn.dice_mode == cfg.get("boundary_dice_mode", "squared")
         uses_teacher_eval = cfg.get("use_ema", True)
 
     student_ref = trainer.student if isinstance(trainer, SSLTrainer) else trainer.model
     teacher_ref = getattr(trainer, "teacher", None)
 
     start_ep, best_dice, best_ep = 1, -1.0, 0
-    history = {"train_loss_sup": [], "train_loss_unsup": [], "val_dice": [], "val_iou": [], "val_bf1": [], "lr": []}
+    history = {"train_loss_sup": [], "train_loss_unsup": [], "val_dice": [], "val_iou": [], "val_bf1": [], "lr": [],
+               "pseudo_metric": [], "val_cls_acc": []}
     last_ckpt = out_dir / "last_model.pth"
     if cfg.get("resume", True) and last_ckpt.exists():
         ck = torch.load(last_ckpt, map_location=device, weights_only=False)
@@ -513,6 +532,8 @@ def train_ssl_run(
             vd, vi, vb = va_m["dice"], va_m["iou"], va_m["boundary_f1"]
             history["train_loss_sup"].append(float(tr_m.get("loss_sup", 0.0)))
             history["train_loss_unsup"].append(float(tr_m.get("loss_unsup", 0.0)))
+            history["pseudo_metric"].append(float(tr_m.get("mask_ratio", 0.0)))
+            history["val_cls_acc"].append(float("nan"))
             history["lr"].append(float(opt.param_groups[0]["lr"]))
         else:
             tr_m = trainer.train_epoch(ep, cfg["epochs"]) if isinstance(trainer, (UAMTTrainer, UPCTrainer)) else trainer.train_epoch(ep)
@@ -520,6 +541,8 @@ def train_ssl_run(
             vd, vi, vb = va_m["val_dice"], va_m["val_iou"], va_m["val_boundary_f1"]
             history["train_loss_sup"].append(float(tr_m.get("train_loss_sup", 0.0)))
             history["train_loss_unsup"].append(float(tr_m.get("train_loss_unsup", 0.0)))
+            history["pseudo_metric"].append(float(tr_m.get("entropy_weight_mean", tr_m.get("kept_ratio", tr_m.get("mean_rect_w", 0.0)))))
+            history["val_cls_acc"].append(float(va_m.get("val_cls_acc", float("nan"))))
             history["lr"].append(float(tr_m.get("lr", opt.param_groups[0]["lr"])))
 
         history["val_dice"].append(float(vd))
@@ -549,6 +572,9 @@ def train_ssl_run(
         "epochs": cfg["epochs"], "best_epoch": int(best_ep), "train_time_sec": round(elapsed, 2),
         "sec_per_epoch": round(elapsed / max(cfg["epochs"] - start_ep + 1, 1), 3),
         "peak_gpu_mb": round(peak_mb, 1),
+        "boundary_norm_mode": cfg.get("boundary_norm_mode", "safe_zero"),
+        "boundary_padding_mode": cfg.get("boundary_padding_mode", "replicate"),
+        "boundary_dice_mode": cfg.get("boundary_dice_mode", "squared"),
         "is_smoke_test": bool(cfg.get("is_smoke_test", False)),
         "is_pilot": bool(cfg.get("is_pilot", False)),
         "git_commit": cfg.get("git_commit", "unknown"),
@@ -561,18 +587,27 @@ def train_ssl_run(
     return summary
 
 
-def build_stage_configs(stage: str, epochs: int = 75, lr: float = 1e-3) -> List[Dict]:
+def build_stage_configs(
+    stage: str,
+    epochs: int = 75,
+    lr: float = 1e-3,
+    sobel_norm: str = "safe_zero",
+    sobel_pad: str = "replicate",
+    sobel_dice: str = "squared",
+) -> List[Dict]:
     cfgs: List[Dict] = []
+    common_bnd = {"boundary_norm_mode": sobel_norm, "boundary_padding_mode": sobel_pad, "boundary_dice_mode": sobel_dice}
 
     def add_sup(rid, arch, pct=10, seed=42, **kw):
-        cfgs.append({"run_id": rid, "kind": "sup", "method": f"sup_{arch}", "arch": arch, "label_pct": pct, "seed": seed, "epochs": epochs, "lr": lr, **kw})
+        cfgs.append({"run_id": rid, "kind": "sup", "method": f"sup_{arch}", "arch": arch, "label_pct": pct, "seed": seed, "epochs": epochs, "lr": lr, **common_bnd, **kw})
 
     def add_ssl(rid, method, arch="unet", pct=10, seed=42, **kw):
-        cfgs.append({"run_id": rid, "kind": "ssl", "method": method, "arch": arch, "label_pct": pct, "seed": seed, "epochs": epochs, "lr": lr, **kw})
+        cfgs.append({"run_id": rid, "kind": "ssl", "method": method, "arch": arch, "label_pct": pct, "seed": seed, "epochs": epochs, "lr": lr, **common_bnd, **kw})
 
     if stage == "pilot":
         for fn in [
             lambda: add_sup("pilot_sup_unet_10", "unet", 10, 42, is_pilot=True),
+            lambda: add_ssl("pilot_fixmatch_10", "fixmatch", "unet", 10, 42, is_pilot=True),
             lambda: add_ssl("pilot_mt_10", "mean_teacher", "unet", 10, 42, is_pilot=True),
             lambda: add_ssl("pilot_uamt_10", "uamt", "uamt_unet", 10, 42, mc_passes=4, is_pilot=True),
             lambda: add_ssl("pilot_upc_10", "upc", "unet", 10, 42, is_pilot=True),
@@ -583,7 +618,9 @@ def build_stage_configs(stage: str, epochs: int = 75, lr: float = 1e-3) -> List[
             c["epochs"] = min(2, epochs)
 
     if stage == "priority_core":
+        # Requested order: capacity-matched supervised U-Net, FixMatch, MT-BA-SSL (+ 100% ref.)
         add_sup("sup_unet_10pct_s42", "unet", 10, 42, save_probs=True)
+        add_ssl("ssl_fixmatch_v2_10pct_s42", "fixmatch", "unet", 10, 42, save_probs=True)
         add_ssl("ssl_mtbassl_v2_10pct_s42", "mt_ba_ssl_v2", "mt_unet", 10, 42, save_probs=True)
         add_sup("sup_unet_100pct_s42", "unet", 100, 42, save_probs=True)
 
@@ -619,6 +656,9 @@ def build_stage_configs(stage: str, epochs: int = 75, lr: float = 1e-3) -> List[
             add_ssl(f"mech_weight_{wmode}_10pct_s42", "mt_ba_ssl_v2", "mt_unet", 10, 42, weighting_mode=wmode)
         for op in ("morphological", "laplacian"):
             add_ssl(f"mech_bnd_{op}_10pct_s42", "mt_ba_ssl_v2", "mt_unet", 10, 42, boundary_operator=op)
+        # Controlled validation check: legacy Sobel (legacy_eps + zero + linear) vs canonical (safe_zero + replicate + squared)
+        add_ssl("mech_sobel_legacy_10pct_s42", "mt_ba_ssl_v2", "mt_unet", 10, 42,
+                boundary_norm_mode="legacy_eps", boundary_padding_mode="zero", boundary_dice_mode="linear")
 
     if stage in ("cls_imbalance", "all"):
         add_sup("cls_only_ce_10pct_s42", "mt_unet", 10, 42, cls_only=True, cls_loss="ce")
@@ -649,6 +689,9 @@ def main():
     parser.add_argument("--img-size", type=int, default=192)
     parser.add_argument("--lr", type=float, default=1e-3)
     parser.add_argument("--num-workers", type=int, default=2)
+    parser.add_argument("--sobel-norm", type=str, default="safe_zero", choices=["legacy_eps", "safe_zero", "floor_sub"])
+    parser.add_argument("--sobel-pad", type=str, default="replicate", choices=["zero", "reflect", "replicate", "valid"])
+    parser.add_argument("--sobel-dice", type=str, default="squared", choices=["linear", "squared"])
     parser.add_argument("--no-resume", action="store_true")
     parser.add_argument("--smoke-test", action="store_true", help="Run tiny 1-epoch test on the 7 demo pairs in images/ & masks/")
     args = parser.parse_args()
@@ -658,6 +701,7 @@ def main():
     splits_sha = get_split_digest(args.splits_dir)
     split_id = "demo7_smoke_NOT_BENCHMARK" if args.smoke_test else f"ham10000_clean_10013_sgkf20_s42_{splits_sha}"
     print(f"[Phase2] Device={device} | Stage={args.stage} | Epochs={args.epochs} | Smoke={args.smoke_test} | Commit={git_commit} | Split={split_id}")
+    print(f"[Phase2] Sobel config: norm={args.sobel_norm} | pad={args.sobel_pad} | dice={args.sobel_dice}")
     args.out_root.mkdir(parents=True, exist_ok=True)
 
     if args.smoke_test:
@@ -669,13 +713,15 @@ def main():
         unlab_df = demo_df.iloc[:4].reset_index(drop=True)
         val_df = demo_df.iloc[4:6].reset_index(drop=True)
         test_df = demo_df.iloc[5:].reset_index(drop=True)
+        common_s = {"boundary_norm_mode": args.sobel_norm, "boundary_padding_mode": args.sobel_pad, "boundary_dice_mode": args.sobel_dice}
         cfgs = [
-            {"run_id": "smoke_sup_unet", "kind": "sup", "method": "sup_unet", "arch": "unet", "label_pct": 10, "seed": 42, "epochs": 1, "lr": 1e-3, "is_smoke_test": True},
-            {"run_id": "smoke_meanteacher", "kind": "ssl", "method": "mean_teacher", "arch": "unet", "label_pct": 10, "seed": 42, "epochs": 1, "lr": 1e-3, "is_smoke_test": True},
-            {"run_id": "smoke_fixmatch", "kind": "ssl", "method": "fixmatch", "arch": "unet", "label_pct": 10, "seed": 42, "epochs": 1, "lr": 1e-3, "is_smoke_test": True},
-            {"run_id": "smoke_uamt", "kind": "ssl", "method": "uamt", "arch": "uamt_unet", "label_pct": 10, "seed": 42, "epochs": 1, "lr": 1e-3, "mc_passes": 2, "is_smoke_test": True},
-            {"run_id": "smoke_upc", "kind": "ssl", "method": "upc", "arch": "unet", "label_pct": 10, "seed": 42, "epochs": 1, "lr": 1e-3, "is_smoke_test": True},
-            {"run_id": "smoke_mtbassl_v2", "kind": "ssl", "method": "mt_ba_ssl_v2", "arch": "mt_unet", "label_pct": 10, "seed": 42, "epochs": 1, "lr": 1e-3, "save_probs": True, "is_smoke_test": True},
+            {"run_id": "smoke_sup_unet", "kind": "sup", "method": "sup_unet", "arch": "unet", "label_pct": 10, "seed": 42, "epochs": 1, "lr": 1e-3, "is_smoke_test": True, **common_s},
+            {"run_id": "smoke_sup_mt", "kind": "sup", "method": "sup_mt_unet", "arch": "mt_unet", "label_pct": 10, "seed": 42, "epochs": 1, "lr": 1e-3, "boundary_weight": 0.3, "cls_weight": 0.2, "is_smoke_test": True, **common_s},
+            {"run_id": "smoke_meanteacher", "kind": "ssl", "method": "mean_teacher", "arch": "unet", "label_pct": 10, "seed": 42, "epochs": 1, "lr": 1e-3, "is_smoke_test": True, **common_s},
+            {"run_id": "smoke_fixmatch", "kind": "ssl", "method": "fixmatch", "arch": "unet", "label_pct": 10, "seed": 42, "epochs": 1, "lr": 1e-3, "is_smoke_test": True, **common_s},
+            {"run_id": "smoke_uamt", "kind": "ssl", "method": "uamt", "arch": "uamt_unet", "label_pct": 10, "seed": 42, "epochs": 1, "lr": 1e-3, "mc_passes": 2, "is_smoke_test": True, **common_s},
+            {"run_id": "smoke_upc", "kind": "ssl", "method": "upc", "arch": "unet", "label_pct": 10, "seed": 42, "epochs": 1, "lr": 1e-3, "is_smoke_test": True, **common_s},
+            {"run_id": "smoke_mtbassl_v2", "kind": "ssl", "method": "mt_ba_ssl_v2", "arch": "mt_unet", "label_pct": 10, "seed": 42, "epochs": 1, "lr": 1e-3, "save_probs": True, "is_smoke_test": True, **common_s},
         ]
         bs = 2
         nw = 0
@@ -683,7 +729,8 @@ def main():
         val_df = pd.read_csv(args.splits_dir / "validation_split.csv")
         test_df = pd.read_csv(args.splits_dir / "test_split.csv")
         train_full_df = pd.read_csv(args.splits_dir / "train_split.csv")
-        cfgs = build_stage_configs(args.stage, epochs=args.epochs, lr=args.lr)
+        cfgs = build_stage_configs(args.stage, epochs=args.epochs, lr=args.lr,
+                                   sobel_norm=args.sobel_norm, sobel_pad=args.sobel_pad, sobel_dice=args.sobel_dice)
         bs = args.batch_size
         nw = args.num_workers
 

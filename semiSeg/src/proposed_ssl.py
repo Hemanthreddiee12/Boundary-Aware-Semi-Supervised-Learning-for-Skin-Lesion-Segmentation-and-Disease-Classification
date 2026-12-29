@@ -66,6 +66,9 @@ class ProposedSSLTrainer:
         use_entropy_weight: bool = True,
         weighting_mode: Optional[str] = None,
         boundary_operator: str = 'sobel',
+        boundary_norm_mode: str = 'legacy_eps',
+        boundary_padding_mode: str = 'zero',
+        boundary_dice_mode: str = 'linear',
         use_ema: bool = True,
         ema_alpha: float = 0.99,
         threshold: float = 0.90,
@@ -95,6 +98,9 @@ class ProposedSSLTrainer:
         self.use_entropy_weight = use_entropy_weight
         self.weighting_mode = weighting_mode or ('entropy_exp' if use_entropy_weight else 'hard_tau')
         self.boundary_operator = boundary_operator
+        self.boundary_norm_mode = boundary_norm_mode
+        self.boundary_padding_mode = boundary_padding_mode
+        self.boundary_dice_mode = boundary_dice_mode
         self.boundary_target_mode = boundary_target_mode
         self.use_ema = use_ema
         self.ema_alpha = ema_alpha
@@ -104,15 +110,23 @@ class ProposedSSLTrainer:
 
         self.teacher = EMA(self.model, alpha=self.ema_alpha) if self.use_ema else None
 
-        # Loss functions (corrected single-sigmoid implementations)
+        # Loss functions (corrected single-sigmoid implementations + explicit Sobel settings)
         self.criterion_sup = MultiTaskLoss(
             bce_weight=0.5,
             dice_weight=0.5,
             boundary_weight=self.boundary_weight,
             cls_weight=self.cls_weight,
             boundary_operator=self.boundary_operator,
+            boundary_norm_mode=self.boundary_norm_mode,
+            boundary_padding_mode=self.boundary_padding_mode,
+            boundary_dice_mode=self.boundary_dice_mode,
         ).to(device)
-        self.boundary_fn = BoundaryDiceLoss(operator=self.boundary_operator).to(device)
+        self.boundary_fn = BoundaryDiceLoss(
+            operator=self.boundary_operator,
+            norm_mode=self.boundary_norm_mode,
+            padding_mode=self.boundary_padding_mode,
+            dice_mode=self.boundary_dice_mode,
+        ).to(device)
         self.weighted_dice_fn = WeightedSoftDiceLoss().to(device)
 
         self.history = {
