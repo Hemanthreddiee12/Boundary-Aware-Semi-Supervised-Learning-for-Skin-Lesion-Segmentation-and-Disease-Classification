@@ -206,9 +206,13 @@ class SSLTrainer:
                         strong_preds, pseudo_masks, reduction='none'
                     )
                     loss_bce_unsup = (bce_unsup * conf_mask).sum() / (conf_mask.sum() + 1e-5)
-                    
+
+                    # FIX (audit): Previously called DiceLoss(from_logits=True) on strong_probs * conf_mask,
+                    # triggering a double-sigmoid bug. Now computes weighted soft Dice directly on probabilities.
                     strong_probs = torch.sigmoid(strong_preds)
-                    loss_dice_unsup = self.dice_loss_fn(strong_probs * conf_mask, pseudo_masks * conf_mask)
+                    inter = (conf_mask * strong_probs * pseudo_masks).sum(dim=(1, 2, 3))
+                    denom = (conf_mask * strong_probs).sum(dim=(1, 2, 3)) + (conf_mask * pseudo_masks).sum(dim=(1, 2, 3))
+                    loss_dice_unsup = 1.0 - ((2.0 * inter + 1e-5) / (denom + 1e-5)).mean()
                     loss_unsup = 0.5 * loss_bce_unsup + 0.5 * loss_dice_unsup
 
             # 5. Combined Loss and Optimization
@@ -250,30 +254,33 @@ class SSLTrainer:
         total_prec = 0.0
         total_rec = 0.0
         total_bf1 = 0.0
-        num_batches = len(self.val_loader)
+        total_samples = 0
 
         for batch in self.val_loader:
             images = batch[0].to(self.device, non_blocking=True)
             masks = batch[1].to(self.device, non_blocking=True)
+            bs = images.size(0)
 
             outputs = eval_model(images)
             loss = self.criterion_sup(outputs, masks)
 
-            total_loss += loss.item()
+            total_loss += loss.item() * bs
             metrics = compute_segmentation_metrics(outputs, masks)
-            total_dice += metrics['dice']
-            total_iou += metrics['iou']
-            total_prec += metrics['precision']
-            total_rec += metrics['recall']
-            total_bf1 += metrics['boundary_f1']
+            total_dice += metrics['dice'] * bs
+            total_iou += metrics['iou'] * bs
+            total_prec += metrics['precision'] * bs
+            total_rec += metrics['recall'] * bs
+            total_bf1 += metrics['boundary_f1'] * bs
+            total_samples += bs
 
+        denom = max(total_samples, 1)
         return {
-            'loss': total_loss / num_batches,
-            'dice': total_dice / num_batches,
-            'iou': total_iou / num_batches,
-            'precision': total_prec / num_batches,
-            'recall': total_rec / num_batches,
-            'boundary_f1': total_bf1 / num_batches
+            'loss': total_loss / denom,
+            'dice': total_dice / denom,
+            'iou': total_iou / denom,
+            'precision': total_prec / denom,
+            'recall': total_rec / denom,
+            'boundary_f1': total_bf1 / denom
         }
 
     def fit(self, epochs: int = 50, patience: int = 15) -> Dict[str, Any]:

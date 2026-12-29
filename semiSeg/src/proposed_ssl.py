@@ -23,17 +23,25 @@ from semiSeg.src.proposed_model import MultiTaskUNet
 from semiSeg.src.proposed_losses import (
     BoundaryDiceLoss,
     MultiTaskLoss,
-    compute_entropy_adaptive_weight
+    compute_confidence_weight,
 )
-from semiSeg.src.losses import DiceLoss
+from semiSeg.src.losses import DiceLoss, WeightedSoftDiceLoss
 from semiSeg.src.metrics import compute_segmentation_metrics
-from semiSeg.src.ssl import get_rampup_weight
+from semiSeg.src.ssl import EMA, get_rampup_weight
 
 
 class ProposedSSLTrainer:
     """
-    Trainer for the Phase 6 Proposed Method:
-    Multi-Task Boundary-Aware Entropy-Adaptive Semi-Supervised Learning (MT-BA-SSL).
+    Corrected Trainer for Multi-Task Boundary-Aware Semi-Supervised Learning (MT-BA-SSL v2).
+
+    Key audit fixes over v1:
+    1. Eliminates double-sigmoid bug in unsupervised Dice loss (uses WeightedSoftDiceLoss
+       directly on probabilities) and supervised MultiTaskLoss (DiceLoss(from_logits=False)).
+    2. Adds optional true EMA teacher network (use_ema=True by default; set False for legacy mode).
+    3. Uses sample-weighted validation averaging across all validation instances.
+    4. Supports configurable confidence weighting modes, boundary operators, separate boundary
+       ramp-up horizon, supervised warm-up epochs, and explicit semi-supervised vs supervised-only
+       classification head toggle.
     """
     def __init__(
         self,
@@ -47,12 +55,22 @@ class ProposedSSLTrainer:
         exp_dir: Path = Path('semiSeg/checkpoints/proposed_run'),
         ssl_weight: float = 1.0,
         rampup_epochs: int = 10,
+        boundary_rampup_epochs: Optional[int] = None,
+        warmup_epochs: int = 0,
         boundary_weight: float = 0.3,
         cls_weight: float = 0.2,
+        cls_semi_supervised: bool = True,
         entropy_gamma: float = 1.5,
+        entropy_min_weight: float = 0.20,
         cls_threshold: float = 0.70,
         use_entropy_weight: bool = True,
-        threshold: float = 0.90
+        weighting_mode: Optional[str] = None,
+        boundary_operator: str = 'sobel',
+        use_ema: bool = True,
+        ema_alpha: float = 0.99,
+        threshold: float = 0.90,
+        use_amp: bool = False,
+        boundary_target_mode: str = 'soft',
     ):
         self.model = model.to(device)
         self.labeled_loader = train_labeled_loader
@@ -66,22 +84,36 @@ class ProposedSSLTrainer:
 
         self.ssl_weight = ssl_weight
         self.rampup_epochs = rampup_epochs
+        self.boundary_rampup_epochs = rampup_epochs if boundary_rampup_epochs is None else boundary_rampup_epochs
+        self.warmup_epochs = warmup_epochs
         self.boundary_weight = boundary_weight
         self.cls_weight = cls_weight
+        self.cls_semi_supervised = cls_semi_supervised
         self.entropy_gamma = entropy_gamma
+        self.entropy_min_weight = entropy_min_weight
         self.cls_threshold = cls_threshold
         self.use_entropy_weight = use_entropy_weight
+        self.weighting_mode = weighting_mode or ('entropy_exp' if use_entropy_weight else 'hard_tau')
+        self.boundary_operator = boundary_operator
+        self.boundary_target_mode = boundary_target_mode
+        self.use_ema = use_ema
+        self.ema_alpha = ema_alpha
         self.threshold = threshold
+        self.use_amp = use_amp and (device.type == 'cuda')
+        self.scaler = torch.amp.GradScaler('cuda') if self.use_amp else None
 
-        # Loss functions
+        self.teacher = EMA(self.model, alpha=self.ema_alpha) if self.use_ema else None
+
+        # Loss functions (corrected single-sigmoid implementations)
         self.criterion_sup = MultiTaskLoss(
             bce_weight=0.5,
             dice_weight=0.5,
             boundary_weight=self.boundary_weight,
-            cls_weight=self.cls_weight
+            cls_weight=self.cls_weight,
+            boundary_operator=self.boundary_operator,
         ).to(device)
-        self.boundary_fn = BoundaryDiceLoss().to(device)
-        self.dice_fn = DiceLoss().to(device)
+        self.boundary_fn = BoundaryDiceLoss(operator=self.boundary_operator).to(device)
+        self.weighted_dice_fn = WeightedSoftDiceLoss().to(device)
 
         self.history = {
             'train_loss_sup': [],
@@ -109,7 +141,13 @@ class ProposedSSLTrainer:
         self.model.train()
         start_time = time.time()
 
-        current_weight = get_rampup_weight(epoch, self.rampup_epochs, max_weight=self.ssl_weight)
+        if epoch <= self.warmup_epochs:
+            current_weight = 0.0
+            current_bnd_weight = 0.0
+        else:
+            eff_ep = epoch - self.warmup_epochs
+            current_weight = get_rampup_weight(eff_ep, self.rampup_epochs, max_weight=self.ssl_weight)
+            current_bnd_weight = get_rampup_weight(eff_ep, self.boundary_rampup_epochs, max_weight=self.boundary_weight)
 
         loss_sup_sum = 0.0
         loss_unsup_sum = 0.0
@@ -121,14 +159,13 @@ class ProposedSSLTrainer:
 
         unlabeled_iter = iter(self.unlabeled_loader)
         num_batches = len(self.labeled_loader)
+        teacher_net = self.teacher.model if self.use_ema else self.model
 
         for batch_idx, labeled_batch in enumerate(self.labeled_loader):
-            # 1. Fetch Labeled Batch: (img, mask, label, onehot)
             sup_imgs = labeled_batch[0].to(self.device, non_blocking=True)
             sup_masks = labeled_batch[1].to(self.device, non_blocking=True)
             sup_labels = labeled_batch[2].to(self.device, non_blocking=True)
 
-            # 2. Fetch Unlabeled Batch: (weak_img, strong_img, img_id)
             try:
                 unlabeled_batch = next(unlabeled_iter)
             except StopIteration:
@@ -138,87 +175,92 @@ class ProposedSSLTrainer:
             unsup_weak = unlabeled_batch[0].to(self.device, non_blocking=True)
             unsup_strong = unlabeled_batch[1].to(self.device, non_blocking=True)
 
-            self.optimizer.zero_grad()
+            self.optimizer.zero_grad(set_to_none=True)
 
             # 3. Supervised Multi-Task Forward Pass
             sup_seg_logits, sup_cls_logits = self.model(sup_imgs, return_cls=True)
-            loss_sup, sup_dict = self.criterion_sup(
+            loss_sup, _ = self.criterion_sup(
                 sup_seg_logits, sup_masks, sup_cls_logits, sup_labels
             )
 
-            # 4. Unlabeled Weak Forward Pass (Pseudo-Label Generation, No Grad)
-            with torch.no_grad():
-                weak_seg_logits, weak_cls_logits = self.model(unsup_weak, return_cls=True)
-                weak_probs = torch.sigmoid(weak_seg_logits)
-                pseudo_masks = (weak_probs > 0.5).float()
-                
-                # Confidence Weights: Continuous Entropy-Adaptive or Static Binary Threshold
-                if self.use_entropy_weight:
-                    confidence_weights = compute_entropy_adaptive_weight(
-                        weak_probs, gamma=self.entropy_gamma
+            if current_weight > 0.0 or current_bnd_weight > 0.0:
+                # 4. Unlabeled Weak Forward Pass (Teacher, No Grad)
+                with torch.no_grad():
+                    weak_seg_logits, weak_cls_logits = teacher_net(unsup_weak, return_cls=True)
+                    weak_probs = torch.sigmoid(weak_seg_logits)
+                    pseudo_masks = (weak_probs > 0.5).float()
+
+                    confidence_weights = compute_confidence_weight(
+                        weak_probs,
+                        mode=self.weighting_mode,
+                        gamma=self.entropy_gamma,
+                        min_weight=self.entropy_min_weight,
+                        threshold=self.threshold,
                     )
+
+                    if self.cls_semi_supervised and self.cls_weight > 0:
+                        weak_cls_probs = F.softmax(weak_cls_logits, dim=-1)
+                        max_prob, pseudo_cls = weak_cls_probs.max(dim=-1)
+                        cls_conf_mask = (max_prob >= self.cls_threshold).float()
+                    else:
+                        pseudo_cls = None
+                        cls_conf_mask = torch.zeros(unsup_weak.size(0), device=self.device)
+
+                # 5. Unlabeled Strong Forward Pass (Student, With Gradients)
+                strong_seg_logits, strong_cls_logits = self.model(unsup_strong, return_cls=True)
+                strong_probs = torch.sigmoid(strong_seg_logits)
+
+                # 6a. Weighted Segmentation Consistency (no double-sigmoid!)
+                bce_unsup = F.binary_cross_entropy_with_logits(
+                    strong_seg_logits, pseudo_masks, reduction='none'
+                )
+                loss_bce_unsup = (bce_unsup * confidence_weights).sum() / (confidence_weights.sum() + 1e-5)
+                loss_dice_unsup = self.weighted_dice_fn(strong_probs, pseudo_masks, confidence_weights)
+                loss_unsup_seg = 0.5 * loss_bce_unsup + 0.5 * loss_dice_unsup
+
+                # 6b. Morphological / Sobel Boundary Consistency Loss
+                if current_bnd_weight > 0:
+                    bnd_target = pseudo_masks if self.boundary_target_mode == 'hard' else weak_probs
+                    loss_unsup_bound = self.boundary_fn(strong_probs, bnd_target)
                 else:
-                    # Static Binary Threshold tau (e.g. 0.90)
-                    confidence_weights = ((weak_probs >= self.threshold) | (weak_probs <= (1.0 - self.threshold))).float()
+                    loss_unsup_bound = torch.tensor(0.0, device=self.device)
 
-                # Weak Classification Pseudo-Label
-                if self.cls_weight > 0:
-                    weak_cls_probs = F.softmax(weak_cls_logits, dim=-1)
-                    max_prob, pseudo_cls = weak_cls_probs.max(dim=-1)
-                    cls_conf_mask = (max_prob >= self.cls_threshold).float()
+                # 6c. Optional Semi-Supervised Diagnostic Classification Consistency
+                if self.cls_semi_supervised and self.cls_weight > 0 and cls_conf_mask.sum() > 0:
+                    loss_ce_cls = F.cross_entropy(strong_cls_logits, pseudo_cls, reduction='none')
+                    loss_unsup_cls = (loss_ce_cls * cls_conf_mask).sum() / (cls_conf_mask.sum() + 1e-5)
                 else:
-                    cls_conf_mask = torch.zeros(unsup_weak.size(0), device=self.device)
+                    loss_unsup_cls = torch.tensor(0.0, device=self.device)
 
-            # 5. Unlabeled Strong Forward Pass (With Gradients)
-            strong_seg_logits, strong_cls_logits = self.model(unsup_strong, return_cls=True)
-            strong_probs = torch.sigmoid(strong_seg_logits)
-
-            # 6. Unsupervised Loss Formulations
-            # 6a. Weighted Segmentation Consistency
-            bce_unsup = F.binary_cross_entropy_with_logits(
-                strong_seg_logits, pseudo_masks, reduction='none'
-            )
-            loss_bce_unsup = (bce_unsup * confidence_weights).sum() / (confidence_weights.sum() + 1e-5)
-            loss_dice_unsup = self.dice_fn(
-                strong_probs * confidence_weights, pseudo_masks * confidence_weights
-            )
-            loss_unsup_seg = 0.5 * loss_bce_unsup + 0.5 * loss_dice_unsup
-
-            # 6b. Morphological Boundary Consistency Loss
-            if self.boundary_weight > 0:
-                loss_unsup_bound = self.boundary_fn(strong_probs, weak_probs)
+                loss_unsup = (
+                    current_weight * loss_unsup_seg
+                    + current_bnd_weight * loss_unsup_bound
+                    + current_weight * self.cls_weight * loss_unsup_cls
+                )
+                w_mean = confidence_weights.mean().item()
             else:
+                loss_unsup_seg = torch.tensor(0.0, device=self.device)
                 loss_unsup_bound = torch.tensor(0.0, device=self.device)
-
-            # 6c. Diagnostic Classification Consistency
-            if self.cls_weight > 0 and cls_conf_mask.sum() > 0:
-                loss_ce_cls = F.cross_entropy(strong_cls_logits, pseudo_cls, reduction='none')
-                loss_unsup_cls = (loss_ce_cls * cls_conf_mask).sum() / (cls_conf_mask.sum() + 1e-5)
-            else:
                 loss_unsup_cls = torch.tensor(0.0, device=self.device)
+                loss_unsup = torch.tensor(0.0, device=self.device)
+                w_mean = 0.0
 
-            # Total Unsupervised Loss
-            loss_unsup = (
-                loss_unsup_seg +
-                self.boundary_weight * loss_unsup_bound +
-                self.cls_weight * loss_unsup_cls
-            )
-
-            # 7. Combined Objective & Backpropagation
-            total_loss = loss_sup + current_weight * loss_unsup
+            total_loss = loss_sup + loss_unsup
             total_loss.backward()
 
             nn.utils.clip_grad_norm_(self.model.parameters(), max_norm=5.0)
             self.optimizer.step()
 
-            # Accumulate batch metrics
+            if self.use_ema and self.teacher is not None:
+                self.teacher.update(self.model)
+
             loss_sup_sum += loss_sup.item()
             loss_unsup_sum += loss_unsup.item()
             loss_unsup_seg_sum += loss_unsup_seg.item()
             loss_unsup_bound_sum += loss_unsup_bound.item()
             loss_unsup_cls_sum += loss_unsup_cls.item()
             total_loss_sum += total_loss.item()
-            weight_mean_sum += confidence_weights.mean().item()
+            weight_mean_sum += w_mean
 
         epoch_time = time.time() - start_time
         return {
@@ -234,7 +276,8 @@ class ProposedSSLTrainer:
 
     @torch.no_grad()
     def validate(self) -> Dict[str, float]:
-        self.model.eval()
+        eval_model = self.teacher.model if self.use_ema and self.teacher is not None else self.model
+        eval_model.eval()
         val_loss_sum = 0.0
         val_cls_correct = 0
         val_cls_total = 0
@@ -244,36 +287,38 @@ class ProposedSSLTrainer:
         total_prec = 0.0
         total_rec = 0.0
         total_bf1 = 0.0
-        num_batches = len(self.val_loader)
+        total_samples = 0
 
         for batch in self.val_loader:
             imgs = batch[0].to(self.device, non_blocking=True)
             masks = batch[1].to(self.device, non_blocking=True)
             labels = batch[2].to(self.device, non_blocking=True)
+            bs = imgs.size(0)
 
-            seg_logits, cls_logits = self.model(imgs, return_cls=True)
+            seg_logits, cls_logits = eval_model(imgs, return_cls=True)
             loss, _ = self.criterion_sup(seg_logits, masks, cls_logits, labels)
-            val_loss_sum += loss.item()
+            val_loss_sum += loss.item() * bs
 
-            # Compute segmentation metrics batch-by-batch on raw logits (avoids double sigmoid)
             seg_metrics = compute_segmentation_metrics(seg_logits, masks, threshold=0.5)
-            total_dice += seg_metrics['dice']
-            total_iou += seg_metrics['iou']
-            total_prec += seg_metrics['precision']
-            total_rec += seg_metrics['recall']
-            total_bf1 += seg_metrics['boundary_f1']
+            total_dice += seg_metrics['dice'] * bs
+            total_iou += seg_metrics['iou'] * bs
+            total_prec += seg_metrics['precision'] * bs
+            total_rec += seg_metrics['recall'] * bs
+            total_bf1 += seg_metrics['boundary_f1'] * bs
+            total_samples += bs
 
             cls_preds = cls_logits.argmax(dim=-1)
             val_cls_correct += (cls_preds == labels).sum().item()
             val_cls_total += labels.size(0)
 
+        denom = max(total_samples, 1)
         return {
-            'val_loss': val_loss_sum / num_batches,
-            'val_dice': total_dice / num_batches,
-            'val_iou': total_iou / num_batches,
-            'val_precision': total_prec / num_batches,
-            'val_recall': total_rec / num_batches,
-            'val_boundary_f1': total_bf1 / num_batches,
+            'val_loss': val_loss_sum / denom,
+            'val_dice': total_dice / denom,
+            'val_iou': total_iou / denom,
+            'val_precision': total_prec / denom,
+            'val_recall': total_rec / denom,
+            'val_boundary_f1': total_bf1 / denom,
             'val_cls_acc': (val_cls_correct / val_cls_total) if val_cls_total > 0 else 0.0
         }
 

@@ -49,23 +49,53 @@ class SobelBoundaryExtractor(nn.Module):
         return torch.clamp(edge, 0.0, 1.0)
 
 
+class MorphologicalBoundaryExtractor(nn.Module):
+    """Differentiable morphological gradient boundary extractor (max_pool dilation - erosion)."""
+    def __init__(self, kernel_size: int = 3):
+        super().__init__()
+        self.kernel_size = kernel_size
+        self.padding = kernel_size // 2
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        dil = F.max_pool2d(x, kernel_size=self.kernel_size, stride=1, padding=self.padding)
+        ero = -F.max_pool2d(-x, kernel_size=self.kernel_size, stride=1, padding=self.padding)
+        return torch.clamp(dil - ero, 0.0, 1.0)
+
+
+class LaplacianBoundaryExtractor(nn.Module):
+    """Differentiable absolute Laplacian boundary extractor (3x3 4-neighbor kernel)."""
+    def __init__(self):
+        super().__init__()
+        kl = torch.tensor([[0.0,  1.0, 0.0],
+                           [1.0, -4.0, 1.0],
+                           [0.0,  1.0, 0.0]], dtype=torch.float32).unsqueeze(0).unsqueeze(0) / 4.0
+        self.register_buffer('kernel_l', kl)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        kl = self.kernel_l.to(device=x.device, dtype=x.dtype)
+        return torch.clamp(torch.abs(F.conv2d(x, kl, padding=1)), 0.0, 1.0)
+
+
 class BoundaryDiceLoss(nn.Module):
     """
     Boundary Dice Loss:
     Measures contour overlap between predicted boundary map E(P) and target boundary map E(Y).
-    Ensures subtle and ambiguous lesion boundaries receive active gradient guidance.
+    Supports 'sobel' (default), 'morphological', and 'laplacian' differentiable operators.
     """
-    def __init__(self, smooth: float = 1.0):
+    def __init__(self, smooth: float = 1.0, operator: str = 'sobel'):
         super().__init__()
         self.smooth = smooth
-        self.extractor = SobelBoundaryExtractor()
+        self.operator = operator.lower()
+        if self.operator == 'sobel':
+            self.extractor = SobelBoundaryExtractor()
+        elif self.operator == 'morphological':
+            self.extractor = MorphologicalBoundaryExtractor()
+        elif self.operator == 'laplacian':
+            self.extractor = LaplacianBoundaryExtractor()
+        else:
+            raise ValueError(f"Unknown boundary operator: {operator}. Choose 'sobel', 'morphological', or 'laplacian'.")
 
     def forward(self, pred_probs: torch.Tensor, target_masks: torch.Tensor) -> torch.Tensor:
-        """
-        Args:
-            pred_probs: Predicted probabilities (after sigmoid), shape (B, 1, H, W)
-            target_masks: Ground truth or pseudo-labels, shape (B, 1, H, W)
-        """
         pred_edges = self.extractor(pred_probs)
         target_edges = self.extractor(target_masks.float())
 
@@ -79,38 +109,66 @@ class BoundaryDiceLoss(nn.Module):
 def compute_entropy_adaptive_weight(
     probs: torch.Tensor,
     gamma: float = 1.5,
-    min_weight: float = 0.20
+    min_weight: float = 0.20,
+    eps: float = 1e-7
 ) -> torch.Tensor:
     """
     Entropy-Adaptive Confidence Weighting:
-    Replaces static binary threshold tau=0.90 with continuous entropy modulation.
-    
-    Formula:
-        H(p) = -p * log2(p + eps) - (1 - p) * log2(1 - p + eps)
-        w(x) = exp(-gamma * H(p))
-    
-    Properties:
-    - Pure foreground (p=1.0) or background (p=0.0): H(p)=0 -> w(x)=1.0 (Full confidence)
-    - Ambiguous border (p=0.5): H(p)=1.0 -> w(x)=exp(-gamma) ~ 0.22 (Maintains active gradient!)
-    - Never drops to 0.0, completely preventing the 'Edge Conservatism' contour retraction bug.
+        H(p) = -p * log2(p) - (1 - p) * log2(1 - p)  in [0, 1]
+        w(p) = clamp(exp(-gamma * H(p)), min=min_weight, max=1.0)
+
+    Note on clamp behavior:
+        At p = 0.50, H(p) = 1.0, so exp(-1.5 * 1.0) = 0.22313 > 0.20.
+        Therefore, with gamma = 1.5 and min_weight = 0.20, the lower clamp is NOT activated;
+        it activates only when gamma > ln(1 / min_weight) (~1.6094 for min_weight = 0.20).
     """
-    eps = 1e-7
     p = torch.clamp(probs, eps, 1.0 - eps)
     entropy = -p * torch.log2(p) - (1.0 - p) * torch.log2(1.0 - p)
-    # Normalized weight in [min_weight, 1.0]
     raw_weight = torch.exp(-gamma * entropy)
     return torch.clamp(raw_weight, min=min_weight, max=1.0)
+
+
+def compute_confidence_weight(
+    probs: torch.Tensor,
+    mode: str = 'entropy_exp',
+    gamma: float = 1.5,
+    min_weight: float = 0.20,
+    threshold: float = 0.90,
+    eps: float = 1e-7
+) -> torch.Tensor:
+    """
+    Unified confidence weighting dispatcher for controlled weighting comparisons:
+    - 'entropy_exp'    : clamp(exp(-gamma * H(p)), min_weight, 1.0)
+    - 'entropy_linear' : clamp(1 - H(p), min_weight, 1.0)
+    - 'max_prob'       : max(p, 1 - p)
+    - 'uniform'        : all ones
+    - 'hard_tau'       : 1 if max(p, 1 - p) >= threshold else 0
+    """
+    m = mode.lower()
+    if m == 'entropy_exp':
+        return compute_entropy_adaptive_weight(probs, gamma=gamma, min_weight=min_weight, eps=eps)
+    elif m == 'entropy_linear':
+        p = torch.clamp(probs, eps, 1.0 - eps)
+        h = -p * torch.log2(p) - (1.0 - p) * torch.log2(1.0 - p)
+        return torch.clamp(1.0 - h, min=min_weight, max=1.0)
+    elif m == 'max_prob':
+        return torch.maximum(probs, 1.0 - probs)
+    elif m == 'uniform':
+        return torch.ones_like(probs)
+    elif m == 'hard_tau':
+        return ((probs >= threshold) | (probs <= (1.0 - threshold))).float()
+    else:
+        raise ValueError(f"Unknown weighting mode: {mode}")
 
 
 class MultiTaskLoss(nn.Module):
     """
     Composite Multi-Task Loss:
-    L_total = L_seg + lambda_bound * L_bound + lambda_cls * L_cls
-    
-    where:
-    - L_seg = 0.5 * BCE + 0.5 * SoftDice
-    - L_bound = BoundaryDiceLoss
-    - L_cls = CrossEntropyLoss (7-class disease diagnosis)
+        L_total = (bce_weight * L_BCE + dice_weight * L_Dice) + boundary_weight * L_bnd + cls_weight * L_cls
+
+    FIX (audit): Previously called DiceLoss(from_logits=True) on already-sigmoided `probs`,
+    causing a double-sigmoid bug (perfect logits produced loss_dice ~ 0.345 instead of ~0.0).
+    Now uses DiceLoss(from_logits=False) directly on `probs`.
     """
     def __init__(
         self,
@@ -118,7 +176,9 @@ class MultiTaskLoss(nn.Module):
         dice_weight: float = 0.5,
         boundary_weight: float = 0.3,
         cls_weight: float = 0.2,
-        label_smoothing: float = 0.05
+        label_smoothing: float = 0.05,
+        boundary_operator: str = 'sobel',
+        cls_class_weights: Optional[torch.Tensor] = None
     ):
         super().__init__()
         self.bce_weight = bce_weight
@@ -127,9 +187,9 @@ class MultiTaskLoss(nn.Module):
         self.cls_weight = cls_weight
 
         self.bce_fn = nn.BCEWithLogitsLoss()
-        self.dice_fn = DiceLoss()
-        self.boundary_fn = BoundaryDiceLoss()
-        self.cls_fn = nn.CrossEntropyLoss(label_smoothing=label_smoothing)
+        self.dice_fn = DiceLoss(from_logits=False)
+        self.boundary_fn = BoundaryDiceLoss(operator=boundary_operator)
+        self.cls_fn = nn.CrossEntropyLoss(weight=cls_class_weights, label_smoothing=label_smoothing)
 
     def forward(
         self,
@@ -138,15 +198,12 @@ class MultiTaskLoss(nn.Module):
         cls_logits: Optional[torch.Tensor] = None,
         target_labels: Optional[torch.Tensor] = None
     ) -> Tuple[torch.Tensor, dict]:
-        """
-        Forward pass computing all multi-task components.
-        """
         loss_dict = {}
 
-        # 1. Segmentation Losses
+        # 1. Segmentation Losses (single sigmoid only!)
         probs = torch.sigmoid(seg_logits)
-        loss_bce = self.bce_fn(seg_logits, target_masks)
-        loss_dice = self.dice_fn(probs, target_masks)
+        loss_bce = self.bce_fn(seg_logits, target_masks.float())
+        loss_dice = self.dice_fn(probs, target_masks.float())
         loss_seg = self.bce_weight * loss_bce + self.dice_weight * loss_dice
         loss_dict['loss_bce'] = loss_bce.item()
         loss_dict['loss_dice'] = loss_dice.item()
@@ -161,7 +218,7 @@ class MultiTaskLoss(nn.Module):
             loss_dict['loss_boundary'] = 0.0
             total_loss = loss_seg
 
-        # 3. Diagnostic Classification Loss (if provided and enabled)
+        # 3. Diagnostic Classification Loss
         if self.cls_weight > 0 and cls_logits is not None and target_labels is not None:
             loss_cls = self.cls_fn(cls_logits, target_labels)
             loss_dict['loss_cls'] = loss_cls.item()

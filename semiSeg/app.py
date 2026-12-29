@@ -25,11 +25,7 @@ import streamlit as st
 
 # Configure Root Directory
 ROOT_DIR = Path(__file__).resolve().parent
-if (ROOT_DIR / "semiSeg").exists():
-    WORKSPACE_DIR = ROOT_DIR
-else:
-    WORKSPACE_DIR = ROOT_DIR.parent
-
+WORKSPACE_DIR = ROOT_DIR if (ROOT_DIR / 'semiSeg').exists() else ROOT_DIR.parent
 if str(WORKSPACE_DIR) not in sys.path:
     sys.path.insert(0, str(WORKSPACE_DIR))
 
@@ -567,57 +563,57 @@ def generate_shannon_entropy_map(probs_192: np.ndarray, orig_size: tuple):
 
 
 # =============================================================================
-# CURATED CLINICAL TEST CASES (HAM10000 BENCHMARK)
+# DEMO CASES (7 INCLUDED HAM10000 SAMPLE IMAGES — NO PATIENT DATA)
 # =============================================================================
 CURATED_CASES = {
-    "Case 1: Malignant Melanoma (MEL) - Invasive": {
+    "Demo 1: ISIC_0024310 (MEL)": {
         "isic_id": "ISIC_0024310",
         "class_code": "MEL",
-        "title": "Malignant Melanoma (MEL)",
-        "patient": "Male, 54 years • Anatomic Site: Upper Back",
-        "vignette": "Rapidly expanding pigmented macule with marked asymmetrical borders and heterogeneous pigment distribution. Positive for invasive melanocytic malignant histology."
+        "title": "Melanoma (MEL)",
+        "patient": "Metadata not included in demo repository",
+        "vignette": "Included HAM10000 sample image (split: train, unlabeled pool). No clinical history or physical scale calibration provided."
     },
-    "Case 2: Basal Cell Carcinoma (BCC) - Nodular": {
+    "Demo 2: ISIC_0024331 (BCC)": {
         "isic_id": "ISIC_0024331",
         "class_code": "BCC",
         "title": "Basal Cell Carcinoma (BCC)",
-        "patient": "Female, 68 years • Anatomic Site: Left Nasal Ala",
-        "vignette": "Slow-growing pearly translucent papule with central ulceration and prominent arborizing telangiectasia. Histology demonstrates basaloid nests with peripheral palisading."
+        "patient": "Metadata not included in demo repository",
+        "vignette": "Included HAM10000 sample image (split: test). No clinical history or physical scale calibration provided."
     },
-    "Case 3: Actinic Keratosis (AKIEC) - Pre-Malignant": {
+    "Demo 3: ISIC_0024329 (AKIEC)": {
         "isic_id": "ISIC_0024329",
         "class_code": "AKIEC",
-        "title": "Actinic Keratosis / Bowen's (AKIEC)",
-        "patient": "Male, 72 years • Anatomic Site: Scalp Vertex",
-        "vignette": "Ill-defined scaly, hyperkeratotic erythematous plaque on a background of severe chronic actinic damage. Pre-malignant squamous cell carcinoma in-situ."
+        "title": "Actinic Keratosis / IEC (AKIEC)",
+        "patient": "Metadata not included in demo repository",
+        "vignette": "Included HAM10000 sample image (split: train, unlabeled pool). No clinical history or physical scale calibration provided."
     },
-    "Case 4: Melanocytic Nevus (NV) - Symmetrical": {
+    "Demo 4: ISIC_0024306 (NV)": {
         "isic_id": "ISIC_0024306",
         "class_code": "NV",
-        "title": "Benign Melanocytic Nevus (NV)",
-        "patient": "Female, 28 years • Anatomic Site: Abdomen",
-        "vignette": "Uniformly pigmented tan-brown macule with regular reticular network and symmetric contour. Classic benign melanocytic proliferation."
+        "title": "Melanocytic Nevus (NV)",
+        "patient": "Metadata not included in demo repository",
+        "vignette": "Included HAM10000 sample image (split: train, unlabeled pool). No clinical history or physical scale calibration provided."
     },
-    "Case 5: Benign Keratosis (BKL) - Seborrheic": {
+    "Demo 5: ISIC_0024312 (BKL)": {
         "isic_id": "ISIC_0024312",
         "class_code": "BKL",
-        "title": "Seborrheic Keratosis (BKL)",
-        "patient": "Male, 62 years • Anatomic Site: Posterior Trunk",
-        "vignette": "Verrucous, sharply circumscribed brown plaque with characteristic stuck-on appearance and keratin pseudofollicular cysts. Benign epidermal lesion."
+        "title": "Benign Keratosis-like (BKL)",
+        "patient": "Metadata not included in demo repository",
+        "vignette": "Included HAM10000 sample image (split: test). No clinical history or physical scale calibration provided."
     },
-    "Case 6: Dermatofibroma (DF) - Fibrous Nodule": {
+    "Demo 6: ISIC_0024318 (DF)": {
         "isic_id": "ISIC_0024318",
         "class_code": "DF",
         "title": "Dermatofibroma (DF)",
-        "patient": "Female, 39 years • Anatomic Site: Right Pretibial Region",
-        "vignette": "Firm dermal papule demonstrating positive lateral pinch (Fitzpatrick dimple) sign with central white scar-like patch and peripheral pigment delicate network."
+        "patient": "Metadata not included in demo repository",
+        "vignette": "Included HAM10000 sample image (split: validation). No clinical history or physical scale calibration provided."
     },
-    "Case 7: Vascular Lesion (VASC) - Cherry Angioma": {
+    "Demo 7: ISIC_0024370 (VASC)": {
         "isic_id": "ISIC_0024370",
         "class_code": "VASC",
-        "title": "Vascular Hemangioma (VASC)",
-        "patient": "Female, 45 years • Anatomic Site: Forearm",
-        "vignette": "Discrete violaceous red macule composed of clustered vascular lacunae without pigment network. Completely benign capillary malformation."
+        "title": "Vascular Lesion (VASC)",
+        "patient": "Metadata not included in demo repository",
+        "vignette": "Included HAM10000 sample image (split: train, unlabeled pool). No clinical history or physical scale calibration provided."
     }
 }
 
@@ -628,20 +624,25 @@ gt_df = load_ground_truth_df()
 model, sobel_extractor, device = load_trained_model()
 
 # =============================================================================
-# CLINICAL BANNER & STATUS BAR
+# RESEARCH PROTOTYPE BANNER & STATUS BAR
 # =============================================================================
-device_name = torch.cuda.get_device_name(0) if torch.cuda.is_available() else "Host CPU Architecture"
+device_name = torch.cuda.get_device_name(0) if torch.cuda.is_available() else "Host CPU"
+st.warning(
+    "**RESEARCH PROTOTYPE ONLY — NOT VALIDATED FOR CLINICAL USE.** "
+    "This application is an experimental visualization tool demonstrating outputs from the legacy "
+    "`proposed_10pct_mt_ba_ssl` checkpoint (MultiTaskUNet, 7.92M params, trained under 10% labeled supervision "
+    "prior to audit corrections). Model probabilities are **uncalibrated** and must NOT be used for "
+    "clinical diagnosis, biopsy decisions, surgical margin planning, or patient management."
+)
 render_html(f"""
 <div class="clinical-banner">
-    <h1>🩺 MED-DERM AI™ <span style="font-size: 1rem; font-weight: 500; opacity: 0.85; padding-left: 10px;">| Clinical Lesion Boundary Delineation & Diagnostic Decision Support</span></h1>
-    <p>Edge-Calibrated Multi-Task Semi-Supervised Learning (MT-BA-SSL) with Boundary-Guided Differentiable Sobel Contouring and Uncertainty Calibration.</p>
+    <h1>MT-BA-SSL Research Prototype <span style="font-size: 1rem; font-weight: 500; opacity: 0.85; padding-left: 10px;">| Skin Lesion Segmentation &amp; Auxiliary Classification Visualizer</span></h1>
+    <p>Displays predicted segmentation mask, boundary gradient, pixel-wise entropy map, uncalibrated softmax scores, and image-space (pixel) morphometrics.</p>
     <div class="status-bar">
-        <span class="status-pill green">● Engine Online: PyTorch {torch.__version__}</span>
-        <span class="status-pill blue">⚡ Hardware: {device_name}</span>
-        <span class="status-pill">🧠 Architecture: MultiTaskUNet (10% Supervision)</span>
-        <span class="status-pill">🎯 Benchmark Test Dice: 0.9274</span>
-        <span class="status-pill">📐 Boundary F1 (BF1): 0.7908 (+0.95% vs Floor)</span>
-        <span class="status-pill">📊 Diagnostic ROC-AUC: 0.8807</span>
+        <span class="status-pill green">● PyTorch {torch.__version__}</span>
+        <span class="status-pill blue">Device: {device_name}</span>
+        <span class="status-pill">Checkpoint: proposed_10pct_mt_ba_ssl (legacy v1, 7.92M params)</span>
+        <span class="status-pill">Historical Test Dice: 0.9274 | BF1: 0.7908 (unreverified without full data)</span>
     </div>
 </div>
 """)
@@ -892,36 +893,32 @@ if selected_image is not None:
                 clamp=True
             )
 
-        # Quantitative Morphometrics (ABCD Rule Biometrics)
-        st.markdown("#### 📐 Lesion Morphometrics & Dermoscopic ABCD Parameters")
+        # Quantitative Morphometrics (Image-Space Pixel Units — No Physical Scale Calibration)
+        st.markdown("#### Lesion Morphometrics (Image-Space Pixel Units)")
         if morpho is not None:
-            diameter_alert_color = '#ef4444' if morpho['major_axis_mm'] >= 6.0 else '#10b981'
-            diameter_alert_text = '≥6mm Alert' if morpho['major_axis_mm'] >= 6.0 else '<6mm Standard'
-            asym_color = '#ef4444' if morpho['asymmetry_index'] > 0.25 else '#10b981'
-            asym_text = 'High Disparity' if morpho['asymmetry_index'] > 0.25 else 'Low Disparity'
-            
+            asym_text = 'Higher asymmetry' if morpho['asymmetry_index'] > 0.25 else 'Lower asymmetry'
             render_html(f"""
             <div class="clinical-card">
                 <div class="biometric-grid">
                     <div class="biometric-item">
-                        <div class="biometric-label">Estimated Lesion Area</div>
-                        <div class="biometric-value">{morpho['area_mm2']:.2f} mm² <span style="font-size:0.8rem; font-weight:normal; color:#94a3b8;">({morpho['area_pct']:.1f}% field)</span></div>
+                        <div class="biometric-label">Predicted Lesion Area (px²)</div>
+                        <div class="biometric-value">{morpho['area_px']:.0f} px² <span style="font-size:0.8rem; font-weight:normal; color:#94a3b8;">({morpho['area_pct']:.1f}% field)</span></div>
                     </div>
                     <div class="biometric-item">
-                        <div class="biometric-label">Major Diameter (D-Rule)</div>
-                        <div class="biometric-value">{morpho['major_axis_mm']:.2f} mm <span style="font-size:0.8rem; font-weight:normal; color:{diameter_alert_color};">({diameter_alert_text})</span></div>
+                        <div class="biometric-label">Major Axis (uncalibrated px)</div>
+                        <div class="biometric-value">{morpho['major_axis_px']:.1f} px <span style="font-size:0.8rem; font-weight:normal; color:#94a3b8;">(no mm scale)</span></div>
                     </div>
                     <div class="biometric-item">
-                        <div class="biometric-label">Border Circularity (B-Rule)</div>
-                        <div class="biometric-value">{morpho['circularity']:.3f} <span style="font-size:0.8rem; font-weight:normal; color:#94a3b8;">(1.0 = Perfect Circle)</span></div>
+                        <div class="biometric-label">Border Circularity</div>
+                        <div class="biometric-value">{morpho['circularity']:.3f} <span style="font-size:0.8rem; font-weight:normal; color:#94a3b8;">(1.0 = circle)</span></div>
                     </div>
                     <div class="biometric-item">
-                        <div class="biometric-label">Structural Asymmetry (A-Rule)</div>
-                        <div class="biometric-value">{morpho['asymmetry_index']:.3f} <span style="font-size:0.8rem; font-weight:normal; color:{asym_color};">({asym_text})</span></div>
+                        <div class="biometric-label">Mask Asymmetry Index</div>
+                        <div class="biometric-value">{morpho['asymmetry_index']:.3f} <span style="font-size:0.8rem; font-weight:normal; color:#94a3b8;">({asym_text})</span></div>
                     </div>
                     <div class="biometric-item">
-                        <div class="biometric-label">Color Variegation (C-Rule)</div>
-                        <div class="biometric-value">{morpho['color_variegation']:.1f} σ <span style="font-size:0.8rem; font-weight:normal; color:#94a3b8;">(Intra-lesion RGB std)</span></div>
+                        <div class="biometric-label">Color Dispersion (RGB std)</div>
+                        <div class="biometric-value">{morpho['color_variegation']:.1f} <span style="font-size:0.8rem; font-weight:normal; color:#94a3b8;">(intra-mask)</span></div>
                     </div>
                     <div class="biometric-item">
                         <div class="biometric-label">Contour Perimeter</div>
@@ -934,86 +931,69 @@ if selected_image is not None:
             st.info("No lesion detected at current threshold cutoff.")
 
     # -------------------------------------------------------------------------
-    # RIGHT COLUMN: 7-CLASS DISEASE INTELLIGENCE & CLINICAL DECISION SUPPORT
+    # RIGHT COLUMN: 7-CLASS AUXILIARY HEAD OUTPUT (UNCALIBRATED RESEARCH SCORES)
     # -------------------------------------------------------------------------
     with col_right:
-        st.markdown("### 2. Multi-Task Diagnostic Decision Support")
-        
-        urgency_text_color = '#ef4444' if 'CRITICAL' in top_meta['risk'] else ('#f59e0b' if 'PRE-MALIGNANT' in top_meta['risk'] else '#10b981')
-        
-        # Primary Diagnosis Card (Rendered via clean HTML to prevent Markdown code block triggers)
+        st.markdown("### 2. Auxiliary 7-Class Head Output (Uncalibrated)")
+
         render_html(f"""
         <div class="clinical-card {top_meta['card_class']}">
             <div style="display: flex; justify-content: space-between; align-items: flex-start;">
                 <div>
-                    <span style="font-size: 0.78rem; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em;">Primary Diagnostic Assessment</span>
-                    <h2 style="margin: 4px 0 0 0; color: #ffffff; font-size: 1.6rem; font-weight: 800;">{top_meta['name']}</h2>
-                    <span style="font-size: 0.88rem; font-weight: 600; color: #cbd5e1;">Class Code: <b style="color: #ffffff;">{top_meta['code']}</b> • ICD-10: <b style="color: #ffffff;">{top_meta['icd10']}</b></span>
+                    <span style="font-size: 0.78rem; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em;">Top-1 Predicted HAM10000 Category</span>
+                    <h2 style="margin: 4px 0 0 0; color: #ffffff; font-size: 1.5rem; font-weight: 800;">{top_meta['name']}</h2>
+                    <span style="font-size: 0.88rem; font-weight: 600; color: #cbd5e1;">Class Code: <b style="color: #ffffff;">{top_meta['code']}</b></span>
                 </div>
                 <span class="{top_meta['badge']}">{top_meta['risk']}</span>
             </div>
             <div style="display: flex; align-items: baseline; gap: 14px; margin: 16px 0 10px 0;">
-                <span style="font-size: 2.3rem; font-weight: 900; color: #ffffff; letter-spacing: -0.02em;">{top_prob:.1f}%</span>
-                <span style="font-size: 0.95rem; font-weight: 600; color: #94a3b8;">Posterior Model Probability</span>
+                <span style="font-size: 2.2rem; font-weight: 900; color: #ffffff; letter-spacing: -0.02em;">{top_prob:.1f}%</span>
+                <span style="font-size: 0.92rem; font-weight: 600; color: #94a3b8;">Uncalibrated Softmax Score (not clinical risk)</span>
             </div>
-            <p style="color: #e2e8f0; font-size: 0.92rem; line-height: 1.5; margin: 0 0 12px 0;">
+            <p style="color: #e2e8f0; font-size: 0.9rem; line-height: 1.5; margin: 0 0 12px 0;">
                 {top_meta['desc']}
             </p>
             <div class="action-box">
-                <div style="font-weight: 700; color: #ffffff; margin-bottom: 4px; display: flex; align-items: center; gap: 6px;">
-                    📋 <span>Surgical & Clinical Recommendation:</span>
-                </div>
-                <div style="margin-bottom: 6px; color: #cbd5e1;">{top_meta['margin_recommendation']}</div>
-                <div style="font-weight: 700; color: {urgency_text_color};">
-                    ⏱️ {top_meta['urgency']}
-                </div>
+                <div style="font-weight: 700; color: #ffffff; margin-bottom: 4px;">Research Use Disclaimer:</div>
+                <div style="color: #cbd5e1;">{top_meta['margin_recommendation']}</div>
             </div>
         </div>
         """)
-        
-        # Ground Truth Verification Badge (if available)
+
         if verified_ground_truth_label:
-            match_status = "✅ CONCORDANT" if top_meta['code'] in verified_ground_truth_label else "⚠️ DISCORDANT / REVIEW"
-            status_color = "#10b981" if "CONCORDANT" in match_status else "#f59e0b"
+            match_status = "MATCH" if top_meta['code'] in verified_ground_truth_label else "MISMATCH"
+            status_color = "#10b981" if match_status == "MATCH" else "#f59e0b"
             render_html(f"""
             <div style="background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 12px 16px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; color: #f8fafc;">
                 <div>
-                    <span style="font-size: 0.74rem; font-weight: 700; color: #94a3b8; text-transform: uppercase;">Verified Histopathologic Ground Truth:</span>
+                    <span style="font-size: 0.74rem; font-weight: 700; color: #94a3b8; text-transform: uppercase;">Dataset Ground-Truth Label:</span>
                     <div style="font-size: 0.98rem; font-weight: 700; color: #ffffff;">{verified_ground_truth_label}</div>
                 </div>
                 <span style="background: {status_color}; color: white; padding: 4px 12px; border-radius: 6px; font-size: 0.78rem; font-weight: 700;">{match_status}</span>
             </div>
             """)
-            
-        # Malignancy Risk Gauge
-        risk_color = "#ef4444" if malignancy_index > 25.0 else ("#f59e0b" if malignancy_index > 10.0 else "#10b981")
+
         render_html(f"""
         <div style="background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 14px 18px; margin-bottom: 16px; color: #f8fafc;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                <span style="font-size: 0.88rem; font-weight: 700; color: #ffffff;">Composite Cutaneous Malignancy Index (MEL + BCC + AKIEC):</span>
-                <span style="font-size: 1.2rem; font-weight: 900; color: {risk_color};">{malignancy_index:.1f}%</span>
+                <span style="font-size: 0.86rem; font-weight: 700; color: #ffffff;">Sum of Uncalibrated Softmax Scores (MEL + BCC + AKIEC):</span>
+                <span style="font-size: 1.15rem; font-weight: 900; color: #f59e0b;">{malignancy_index:.1f}%</span>
             </div>
             <div style="background: #334155; border-radius: 9999px; height: 10px; overflow: hidden; width: 100%;">
-                <div style="background: {risk_color}; height: 100%; width: {min(100.0, malignancy_index):.1f}%; border-radius: 9999px;"></div>
+                <div style="background: #f59e0b; height: 100%; width: {min(100.0, malignancy_index):.1f}%; border-radius: 9999px;"></div>
             </div>
-            <div style="display: flex; justify-content: space-between; font-size: 0.74rem; color: #94a3b8; margin-top: 5px;">
-                <span>0% (Low Risk)</span>
-                <span>Threshold: 15%</span>
-                <span>100% (High Urgency)</span>
+            <div style="font-size: 0.74rem; color: #94a3b8; margin-top: 6px;">
+                Exploratory score only — NOT a calibrated malignancy probability or clinical triage threshold.
             </div>
         </div>
         """)
 
-        # Complete 7-Class Differential Diagnosis Bars
-        st.markdown("#### 📊 Complete 7-Class Differential Distribution")
-        
+        st.markdown("#### 7-Class Uncalibrated Softmax Distribution")
         sorted_indices = np.argsort(cls_probs)[::-1]
         for c_idx in sorted_indices:
             c_meta = CLASS_MAPPING[c_idx]
             c_prob = float(cls_probs[c_idx]) * 100.0
-            
             bar_color = "#ef4444" if "MALIGNANT" in c_meta['risk'] else ("#f59e0b" if "PRE-MALIGNANT" in c_meta['risk'] else "#10b981")
-            
             render_html(f"""
             <div class="disease-bar-row">
                 <div class="disease-bar-header">
@@ -1025,71 +1005,48 @@ if selected_image is not None:
                 </div>
             </div>
             """)
-            
-        # Clinical Consultation Summary Export
+
         st.markdown("---")
-        st.markdown("#### 📑 Clinical Consultation Report Export")
-        
-        # Build sanitized dictionary with zero float32/int32 types
+        st.markdown("#### Research Output Export (JSON)")
         report_data = {
-            "application": "MED-DERM AI (MT-BA-SSL)",
+            "application": "MT-BA-SSL Research Prototype (NOT FOR CLINICAL USE)",
+            "model_checkpoint": "semiSeg/checkpoints/proposed_10pct_mt_ba_ssl/best_model.pth (legacy v1, 7.92M params)",
+            "clinical_validation_status": "NOT_VALIDATED",
             "timestamp": time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime()),
-            "patient_case_id": str(active_isic_id),
+            "image_id": str(active_isic_id),
             "inference_latency_ms": round(float(latency_ms), 2),
-            "primary_diagnosis": {
+            "top1_prediction": {
                 "class_code": str(top_meta['code']),
-                "name": str(top_meta['name']),
-                "risk_tier": str(top_meta['risk']),
-                "probability_pct": round(float(top_prob), 2),
-                "icd10": str(top_meta['icd10']),
-                "recommendation": str(top_meta['margin_recommendation'])
+                "uncalibrated_softmax_pct": round(float(top_prob), 2),
             },
-            "composite_malignancy_index_pct": round(float(malignancy_index), 2),
-            "morphometrics": {
-                "area_mm2": round(float(morpho['area_mm2']), 2) if morpho else None,
-                "major_diameter_mm": round(float(morpho['major_axis_mm']), 2) if morpho else None,
+            "image_space_morphometrics_px": {
+                "area_px2": round(float(morpho['area_px']), 1) if morpho else None,
+                "major_axis_px": round(float(morpho['major_axis_px']), 2) if morpho else None,
+                "perimeter_px": round(float(morpho['perimeter_px']), 2) if morpho else None,
                 "circularity": round(float(morpho['circularity']), 3) if morpho else None,
                 "asymmetry_index": round(float(morpho['asymmetry_index']), 3) if morpho else None,
-                "color_variegation": round(float(morpho['color_variegation']), 1) if morpho else None
+                "color_dispersion_rgb_std": round(float(morpho['color_variegation']), 2) if morpho else None,
+                "physical_calibration": "none (pixel units only)"
             },
-            "differential_distribution": {
+            "uncalibrated_softmax_distribution_pct": {
                 CLASS_MAPPING[i]['code']: round(float(cls_probs[i]) * 100.0, 2) for i in range(7)
             }
         }
-        
         sanitized_report = sanitize_for_json(report_data)
         report_json_str = json.dumps(sanitized_report, indent=2, default=float)
-        
         st.download_button(
-            label="📥 Download Structured Clinical Report (JSON)",
+            label="Download Research Output (JSON)",
             data=report_json_str,
-            file_name=f"clinical_report_{active_isic_id}.json",
+            file_name=f"research_output_{active_isic_id}.json",
             mime="application/json",
             use_container_width=True
         )
 
-# =============================================================================
-# EDUCATIONAL BENCHMARK & METHODOLOGICAL GUIDE (BOTTOM EXPANDERS)
-# =============================================================================
 st.markdown("---")
-col_info1, col_info2 = st.columns(2)
-
-with col_info1:
-    with st.expander("📚 Clinical Dermatoscopic ABCD Diagnostic Criteria"):
-        st.markdown("""
-        The **ABCD Rule of Dermoscopy** provides evidence-based morphological criteria for melanoma triage:
-        - **A — Asymmetry:** Assessed across orthogonal axes through the lesion centroid. Benign nevi exhibit biaxial or monoaxial symmetry; melanomas exhibit marked structural disparity.
-        - **B — Border Irregularity:** Delineated by our Sobel boundary contours. Notched, scalloped, or sharply abrupt margins are correlated with atypical radial growth.
-        - **C — Color Variegation:** Benign nevi are predominantly homogeneous tan or dark brown. The presence of ≥3 colors (white, red, light brown, dark brown, slate-blue, black) suggests malignant melanocytic clone emergence.
-        - **D — Diameter:** Lesions exceeding 6.0 mm in major axis warrant heightened suspicion, although early superficial spreading melanomas can present <6 mm.
-        """)
-
-with col_info2:
-    with st.expander("🔬 MT-BA-SSL Model Architecture & Resolution of Edge Conservatism"):
-        st.markdown("""
-        **How MT-BA-SSL Solves Edge Conservatism:**
-        1. **Multi-Task Synergistic Guidance:** Unifies lesion boundary delineation with 7-class disease classification in a shared encoder-decoder backbone.
-        2. **Differentiable Sobel Boundary Extractor:** Enforces a dedicated **Boundary Dice Loss** ($\mathcal{L}_{\\text{boundary}}$) that isolates high-frequency transition zones, preventing the model from under-segmenting faint edges.
-        3. **Entropy-Adaptive Confidence Weighting:** Replaces arbitrary hard pseudo-label thresholds with continuous Shannon entropy confidence $w(u) = \\exp(-\\lambda H(u))$, allowing ambiguous edge pixels to provide calibrated gradient signals.
-        - **Test Benchmark:** Attains **0.9274 Dice** and **0.7908 Boundary F1** under only 10% labeled supervision.
-        """)
+with st.expander("About This Research Prototype & Limitations"):
+    st.markdown("""
+    - **Scope:** Experimental visualization interface for inspecting predictions of the legacy `proposed_10pct_mt_ba_ssl` checkpoint (`MultiTaskUNet[32,64,128,256]`, 7.92M parameters).
+    - **No Physical Calibration:** Lesion measurements are reported in **pixel units** because physical mm/pixel calibration metadata are unavailable in HAM10000.
+    - **No Clinical Calibration or Validation:** Softmax outputs are uncalibrated scores. In historical evaluation (`phase8_test_multitask_disease_metrics.json`, n=1,503), minority classes DF (n=17) and VASC (n=22) achieved **0.0% recall**, and melanoma (n=167) achieved **38.3% recall**.
+    - **Prohibited Use:** Do NOT use this tool for medical diagnosis, screening, biopsy triage, surgical-margin planning, or patient care.
+    """)

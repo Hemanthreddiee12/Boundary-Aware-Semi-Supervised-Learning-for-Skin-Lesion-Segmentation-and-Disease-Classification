@@ -6,21 +6,47 @@ import torch.nn.functional as F
 class DiceLoss(nn.Module):
     """
     Differentiable Soft Dice Loss for binary segmentation.
-    Accepts raw logits (applies sigmoid internally).
+
+    Args:
+        smooth: Additive smoothing constant to prevent division by zero.
+        from_logits: If True (default), applies sigmoid to predictions internally.
+            If False, assumes inputs are already probabilities in [0, 1].
+            Passing probabilities when from_logits=True causes a double-sigmoid bug.
     """
-    def __init__(self, smooth: float = 1e-5):
+    def __init__(self, smooth: float = 1e-5, from_logits: bool = True):
         super().__init__()
         self.smooth = smooth
+        self.from_logits = from_logits
 
-    def forward(self, logits: torch.Tensor, targets: torch.Tensor) -> torch.Tensor:
-        probs = torch.sigmoid(logits)
-        probs_flat = probs.view(probs.size(0), -1)
-        targets_flat = targets.view(targets.size(0), -1)
+    def forward(self, preds: torch.Tensor, targets: torch.Tensor) -> torch.Tensor:
+        probs = torch.sigmoid(preds) if self.from_logits else preds
+        probs_flat = probs.reshape(probs.size(0), -1)
+        targets_flat = targets.reshape(targets.size(0), -1).float()
 
         intersection = (probs_flat * targets_flat).sum(dim=1)
         union = probs_flat.sum(dim=1) + targets_flat.sum(dim=1)
 
         dice = (2.0 * intersection + self.smooth) / (union + self.smooth)
+        return 1.0 - dice.mean()
+
+
+class WeightedSoftDiceLoss(nn.Module):
+    """
+    Pixel-weighted Soft Dice Loss operating directly on probabilities in [0, 1].
+    Computes 1 - (2 * sum(w * p * y) + smooth) / (sum(w * p) + sum(w * y) + smooth) per sample.
+    """
+    def __init__(self, smooth: float = 1e-5):
+        super().__init__()
+        self.smooth = smooth
+
+    def forward(self, probs: torch.Tensor, targets: torch.Tensor, weights: torch.Tensor) -> torch.Tensor:
+        w = weights.reshape(probs.size(0), -1).float()
+        p = probs.reshape(probs.size(0), -1)
+        y = targets.reshape(targets.size(0), -1).float()
+
+        intersection = (w * p * y).sum(dim=1)
+        denom = (w * p).sum(dim=1) + (w * y).sum(dim=1)
+        dice = (2.0 * intersection + self.smooth) / (denom + self.smooth)
         return 1.0 - dice.mean()
 
 

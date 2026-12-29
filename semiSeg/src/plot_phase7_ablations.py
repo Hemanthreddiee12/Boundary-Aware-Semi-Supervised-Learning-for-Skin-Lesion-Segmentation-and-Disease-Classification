@@ -3,6 +3,7 @@ Phase 7 Publication Figure Generator:
 Creates comprehensive multi-panel ablation contribution and edge conservatism resolution plots.
 """
 
+import json
 import sys
 from pathlib import Path
 
@@ -10,7 +11,7 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 
-ROOT_DIR = Path('c:/Users/kandi/Downloads/FDM')
+ROOT_DIR = Path(__file__).resolve().parents[2]
 results_dir = ROOT_DIR / 'semiSeg/results'
 eda_dir = results_dir / 'eda'
 eda_dir.mkdir(parents=True, exist_ok=True)
@@ -112,8 +113,12 @@ ax2.grid(True, linestyle=':', alpha=0.6)
 # Panel 3: Active Lesion Margin Pixel Retention (Root Cause Resolution)
 # -------------------------------------------------------------
 ax3 = axes[2]
+fid_json = json.loads((results_dir / 'phase7_pseudolabel_fidelity.json').read_text())
 retention_labels = ['Static Threshold\n(tau=0.90)', 'Entropy-Adaptive\nModulation (Ours)']
-retention_vals = [79.60, 100.00]
+retention_vals = [
+    float(fid_json['static_tau_boundary_retention_pct']),
+    float(fid_json['entropy_adaptive_boundary_retention_pct'])
+]
 retention_colors = ['#d95f02', '#1b9e77']
 
 bars3 = ax3.bar(retention_labels, retention_vals, color=retention_colors, edgecolor='black', linewidth=1.2, width=0.45)

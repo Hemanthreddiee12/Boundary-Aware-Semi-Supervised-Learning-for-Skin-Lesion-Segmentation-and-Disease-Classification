@@ -28,3 +28,10 @@ masks/*
 !masks/ISIC_0024312_segmentation.png
 !masks/ISIC_0024318_segmentation.png
 !masks/ISIC_0024370_segmentation.png
+
+# Exclude downloaded raw archives and large Phase 2 outputs
+data/raw/
+checkpoints_v2/
+results/phase2_runs/*/predictions/
+*.zip
+*.tar.gz

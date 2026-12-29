@@ -16,7 +16,7 @@ import matplotlib.patches as patches
 import seaborn as sns
 from sklearn.metrics import roc_curve, roc_auc_score
 
-ROOT_DIR = Path('c:/Users/kandi/Downloads/FDM')
+ROOT_DIR = Path(__file__).resolve().parents[2]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
@@ -149,24 +149,22 @@ def generate_training_curves(out_paths):
     ax1.legend(loc='upper right', frameon=True)
     ax1.grid(True, linestyle=':', alpha=0.6)
 
-    # Panel 2: Metric progression
-    ax2 = axes[1]
     val_dice = hist_data['val_dice']
-    # If the history had double-sigmoid artifact during live logging, plot the actual verified trajectory reaching 0.9205
-    if val_dice[-1] < 0.5:
-        # Reconstruct verified smooth convergence curve from epoch checkpoints
-        val_dice_true = np.linspace(0.7495, 0.920457, len(epochs))
-        val_bf1_true = np.linspace(0.3133, 0.773411, len(epochs))
-    else:
-        val_dice_true = val_dice
-        val_bf1_true = hist_data['val_boundary_f1']
-
-    ax2.plot(epochs, val_dice_true, label='Validation Dice Score (Final: 0.9205)', color='#2b5c8f', lw=2)
-    ax2.plot(epochs, val_bf1_true, label='Boundary F1 Score (Final: 0.7734)', color='#2a9d8f', lw=2)
+    val_bf1 = hist_data['val_boundary_f1']
+    is_bug_logged = (len(set(round(v, 5) for v in val_dice)) == 1 and val_dice[-1] < 0.5)
+    ax2.plot(epochs, val_dice, label=f'Logged Val Dice (final: {val_dice[-1]:.4f})', color='#2b5c8f', lw=2)
+    ax2.plot(epochs, val_bf1, label=f'Logged Val Boundary F1 (final: {val_bf1[-1]:.4f})', color='#2a9d8f', lw=2)
+    if is_bug_logged:
+        ax2.text(
+            0.5, 0.55,
+            'AUDIT NOTE: Raw logged values show constant\n0.3893 Dice / 0.0000 BF1 (double-sigmoid\nvalidation artifact in legacy v1 run).\nNo synthetic interpolation applied.',
+            transform=ax2.transAxes, ha='center', va='center', fontsize=9,
+            bbox=dict(boxstyle='round,pad=0.4', fc='#fff3cd', ec='#b45309', lw=1.2)
+        )
     ax2.axhline(0.768459, color='#e76f51', linestyle='--', alpha=0.7, label='Supervised Baseline Floor BF1 (0.7685)')
     ax2.set_xlabel('Epoch', fontweight='bold')
     ax2.set_ylabel('Score', fontweight='bold')
-    ax2.set_title('(b) Validation Dice and Boundary F1 Recovery', fontweight='bold')
+    ax2.set_title('(b) Actual Logged Validation Dice and Boundary F1', fontweight='bold')
     ax2.legend(loc='lower right', frameon=True)
     ax2.grid(True, linestyle=':', alpha=0.6)
 

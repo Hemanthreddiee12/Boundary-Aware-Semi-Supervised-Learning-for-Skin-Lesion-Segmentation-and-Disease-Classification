@@ -38,7 +38,7 @@ import matplotlib.pyplot as plt
 import seaborn as sns
 from sklearn.metrics import roc_auc_score, roc_curve, confusion_matrix, classification_report
 
-ROOT_DIR = Path('c:/Users/kandi/Downloads/FDM')
+ROOT_DIR = Path(__file__).resolve().parents[2]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
@@ -262,7 +262,8 @@ def run_phase8_test_evaluation():
 
         # Free GPU memory
         del model
-        torch.cuda.empty_cache()
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
 
     # Save Benchmark CSV
     benchmark_df = pd.DataFrame(benchmark_rows)
@@ -389,8 +390,9 @@ def run_phase8_test_evaluation():
         worst_5_cases = sorted_by_bf1[:5]
         best_5_cases = sorted_by_bf1[-5:]
 
-        # Find critical melanoma misclassifications
-        mel_misses = [s for s in multitask_samples if s['true_class'] == 'MEL' and s['pred_cls'] != 0]
+        # Find critical melanoma misclassifications (FIX: MEL is index 4, NOT 0 which is AKIEC)
+        mel_idx = CLASS_NAMES.index('MEL')
+        mel_misses = [s for s in multitask_samples if s['true_class'] == 'MEL' and s['pred_cls'] != mel_idx]
 
         failure_report = {
             'total_test_samples': len(multitask_samples),
