@@ -65,14 +65,34 @@ def main():
     assert len(pairs) > 0, f"No matched external image-mask pairs found in {args.ext_images} / {args.ext_masks}"
     print(f"[External] {args.dataset_name}: {len(pairs)} matched pairs")
 
-    # Optional perceptual-hash check against HAM10000
+    # Optional exact + near-duplicate perceptual-hash check against HAM10000
     n_exact_dhash = 0
+    n_near_dhash = 0
     if args.ham_images is not None and args.ham_images.exists():
-        ham_hashes: Set[int] = set()
-        for hp in args.ham_images.glob("*.jpg"):
-            ham_hashes.add(dhash64(hp))
-        n_exact_dhash = sum(1 for pr in pairs if dhash64(pr["img_path"]) in ham_hashes)
-        print(f"[External] Exact dHash-64 matches with HAM10000: {n_exact_dhash}/{len(pairs)}")
+        ham_items = [(hp.stem, dhash64(hp)) for hp in sorted(args.ham_images.glob("*.jpg"))]
+        ham_vals = np.array([h for _, h in ham_items], dtype=np.uint64)
+        ham_ids = [i for i, _ in ham_items]
+        ham_exact = set(ham_vals.tolist())
+        near_matches = []
+        for pr in pairs:
+            eh = np.uint64(dhash64(pr["img_path"]))
+            is_exact = int(eh) in ham_exact
+            if is_exact:
+                n_exact_dhash += 1
+            if len(ham_vals) > 0:
+                xor = np.bitwise_xor(ham_vals, eh)
+                # Fast vectorized popcount using byte lookup
+                dists = np.unpackbits(xor.view(np.uint8).reshape(-1, 8), axis=1).sum(axis=1)
+                min_idx = int(np.argmin(dists))
+                min_d = int(dists[min_idx])
+                if min_d <= 6:
+                    n_near_dhash += 1
+                    near_matches.append({"ext_image_id": pr["image_id"], "ham_image_id": ham_ids[min_idx], "hamming_dist": min_d, "exact": is_exact})
+        if near_matches:
+            out_dup = args.out_csv.parent / f"ext_{args.dataset_name}_dhash_matches.csv"
+            out_dup.parent.mkdir(parents=True, exist_ok=True)
+            pd.DataFrame(near_matches).to_csv(out_dup, index=False)
+        print(f"[External] dHash-64 overlap with HAM10000: exact={n_exact_dhash}/{len(pairs)}, near(<=6)={n_near_dhash}/{len(pairs)}")
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     val_tf = EvalTransform((args.img_size, args.img_size))
@@ -110,8 +130,9 @@ def main():
         df_m.to_csv(per_img_out, index=False)
 
         row = {
-            "dataset": args.dataset_name, "run_id": rid, "method": cfg["method"], "arch": cfg["arch"],
-            "n_images": len(df_m), "exact_dhash_overlap_ham": n_exact_dhash,
+            "dataset": args.dataset_name, "run_id": rid, "method": cfg["method"],
+            "method_provenance": cfg.get("method_provenance", ""), "arch": cfg["arch"],
+            "n_images": len(df_m), "exact_dhash_overlap_ham": n_exact_dhash, "near_dhash_le6_overlap_ham": n_near_dhash,
             "dice_mean": float(df_m["dice"].mean()), "dice_std": float(df_m["dice"].std()),
             "iou_mean": float(df_m["iou"].mean()), "bf1_2px_mean": float(df_m["bf1_2px"].mean()),
             "hd95_px_mean": float(df_m["hd95_px"].replace([np.inf, -np.inf], np.nan).mean()),

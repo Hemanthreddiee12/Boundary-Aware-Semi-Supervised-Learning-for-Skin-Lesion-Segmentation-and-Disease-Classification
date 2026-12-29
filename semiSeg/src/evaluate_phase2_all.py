@@ -173,21 +173,52 @@ def main():
     parser.add_argument("--out-dir", type=Path, default=Path("results/tables_v2"))
     parser.add_argument("--splits-dir", type=Path, default=Path("data/splits"))
     parser.add_argument("--masks-dir", type=Path, default=Path("masks"))
+    parser.add_argument("--allow-smoke", action="store_true", help="Only for local unit/smoke testing; never use for final tables")
     args = parser.parse_args()
     args.out_dir.mkdir(parents=True, exist_ok=True)
 
     summaries = []
+    skipped_non_full = []
     for sp in sorted(args.runs_dir.glob("*/summary.json")):
-        summaries.append(json.loads(sp.read_text()))
+        s = json.loads(sp.read_text())
+        rid = s.get("run_id", sp.parent.name)
+        if (not args.allow_smoke) and (rid.startswith(("smoke_", "pilot_")) or s.get("is_smoke_test") or s.get("is_pilot")):
+            skipped_non_full.append(rid)
+            continue
+        summaries.append(s)
+    if skipped_non_full:
+        print(f"[Phase2 Eval] EXCLUDED smoke/pilot runs from FINAL tables: {skipped_non_full}")
     if not summaries:
-        print(f"No completed summary.json files found under {args.runs_dir}")
+        print(f"No eligible full-dataset summary.json files found under {args.runs_dir}")
         return
     df = pd.DataFrame(summaries)
     df.to_csv(args.out_dir / "FINAL_SEGMENTATION_RESULTS.csv", index=False)
 
     # Complexity
-    comp_cols = ["run_id", "method", "arch", "params", "sec_per_epoch", "train_time_sec", "peak_gpu_mb", "test_ms_per_img"]
+    comp_cols = ["run_id", "method", "method_provenance", "arch", "params", "sec_per_epoch", "train_time_sec", "peak_gpu_mb", "test_ms_per_img"]
     df[[c for c in comp_cols if c in df.columns]].to_csv(args.out_dir / "FINAL_COMPLEXITY_RESULTS.csv", index=False)
+
+    # Boundary shrinkage summary from per-image test metrics
+    shrink_rows = []
+    for sp in sorted(args.runs_dir.glob("*/test_per_image_metrics.csv")):
+        rid = sp.parent.name
+        if (not args.allow_smoke) and rid.startswith(("smoke_", "pilot_")):
+            continue
+        pm = pd.read_csv(sp)
+        if "area_ratio" in pm.columns:
+            bdisp = pm["signed_boundary_displacement_px"].replace([np.inf, -np.inf], np.nan)
+            shrink_rows.append({
+                "run_id": rid, "n_images": int(len(pm)),
+                "mean_area_ratio": float(pm["area_ratio"].mean()),
+                "median_area_ratio": float(pm["area_ratio"].median()),
+                "mean_rae": float(pm["relative_area_error"].mean()),
+                "underseg_freq_pct": float(100.0 * (pm["area_ratio"] < 0.95).mean()),
+                "overseg_freq_pct": float(100.0 * (pm["area_ratio"] > 1.05).mean()),
+                "mean_signed_bdisp_px": float(bdisp.mean()),
+                "median_signed_bdisp_px": float(bdisp.median()),
+            })
+    if shrink_rows:
+        pd.DataFrame(shrink_rows).to_csv(args.out_dir / "FINAL_BOUNDARY_SHRINKAGE.csv", index=False)
 
     # Ablations
     abl = df[df["run_id"].str.startswith("abl_") | (df["run_id"].isin(["sup_unet_10pct_s42", "ssl_mtbassl_v2_10pct_s42"]))]
@@ -208,6 +239,8 @@ def main():
     cls_rows = []
     for lp in sorted(args.runs_dir.glob("*/test_cls_logits.csv")):
         rid = lp.parent.name
+        if (not args.allow_smoke) and rid.startswith(("smoke_", "pilot_")):
+            continue
         cdf = pd.read_csv(lp)
         y_t = cdf["true_class_id"].values
         y_p = cdf["pred_class_id"].values
@@ -236,7 +269,8 @@ def main():
         ref_df = pd.read_csv(ref_path)
         stat_rows = []
         for comp_id in ["sup_unet_10pct_s42", "ssl_pseudolabel_10pct_s42", "ssl_meanteacher_10pct_s42",
-                        "ssl_fixmatch_v2_10pct_s42", "ssl_uamt_10pct_s42", "ssl_upc_10pct_s42"]:
+                        "ssl_fixmatch_v2_10pct_s42", "ssl_uamt_10pct_s42", "ssl_upc_10pct_s42",
+                        "abl_mtbassl_hardtau_10pct_s42"]:
             cp = args.runs_dir / comp_id / "test_per_image_metrics.csv"
             if not cp.exists():
                 continue
@@ -257,6 +291,8 @@ def main():
     if test_csv.exists():
         tdf = pd.read_csv(test_csv)
         for npz in sorted(args.runs_dir.glob("*/test_probs_uint8.npz")):
+            if (not args.allow_smoke) and npz.parent.name.startswith(("smoke_", "pilot_")):
+                continue
             ef = analyze_edge_conservatism(npz, tdf, args.masks_dir)
             ef["run_id"] = npz.parent.name
             edge_frames.append(ef)

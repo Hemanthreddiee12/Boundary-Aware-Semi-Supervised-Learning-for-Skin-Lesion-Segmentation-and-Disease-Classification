@@ -63,6 +63,44 @@ def count_params(model: nn.Module) -> int:
     return int(sum(p.numel() for p in model.parameters()))
 
 
+METHOD_PROVENANCE = {
+    "uamt": "2D adaptation of Yu et al. (MICCAI 2019): Dropout2d + MC T=8 entropy mask on 2D U-Net (not 3D V-Net reproduction)",
+    "upc": "2D adaptation of Lu et al. (BSPC 2023): Bernoulli KL rectification + soft MSE on 2D U-Net (not 3D LA/Pancreas reproduction)",
+    "fixmatch": "Corrected single-sigmoid 2D segmentation adaptation of Sohn et al. (NeurIPS 2020)",
+    "mean_teacher": "2D segmentation adaptation of Tarvainen & Valpola (NeurIPS 2017) with EMA teacher",
+    "pseudo_label": "2D segmentation adaptation of Lee (ICMLW 2013)",
+    "mt_ba_ssl_v2": "Audit-corrected MT-BA-SSL v2 (matched [16,32,64,128], single-sigmoid Dice, true EMA teacher)",
+}
+
+
+def atomic_torch_save(obj, path: Path):
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    torch.save(obj, tmp)
+    os.replace(tmp, path)
+
+
+def atomic_write_text(text: str, path: Path):
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(text)
+    os.replace(tmp, path)
+
+
+def get_git_commit() -> str:
+    import subprocess
+    try:
+        return subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], stderr=subprocess.DEVNULL).decode().strip()
+    except Exception:
+        return "unknown"
+
+
+def get_split_digest(splits_dir: Path) -> str:
+    import hashlib
+    p = splits_dir / "leakage_verification_report.json"
+    if not p.exists():
+        return "missing"
+    return hashlib.sha256(p.read_bytes()).hexdigest()[:12]
+
+
 class Phase2Dataset(Dataset):
     """Portable CSV-backed dermoscopy dataset with strict mask withholding for unlabeled mode."""
 
@@ -354,10 +392,10 @@ def train_supervised_run(
 
         if score > best_score:
             best_score, best_ep = score, ep
-            torch.save({"epoch": ep, "model": model.state_dict(), "val_dice": vd, "val_bf1": vb}, out_dir / "best_model.pth")
-        torch.save({"epoch": ep, "model": model.state_dict(), "opt": opt.state_dict(), "sched": sched.state_dict(),
-                    "best_score": best_score, "best_ep": best_ep, "history": history}, last_ckpt)
-        (out_dir / "training_history.json").write_text(json.dumps(history, indent=2))
+            atomic_torch_save({"epoch": ep, "model": model.state_dict(), "val_dice": vd, "val_bf1": vb}, out_dir / "best_model.pth")
+        atomic_torch_save({"epoch": ep, "model": model.state_dict(), "opt": opt.state_dict(), "sched": sched.state_dict(),
+                           "best_score": best_score, "best_ep": best_ep, "history": history}, last_ckpt)
+        atomic_write_text(json.dumps(history, indent=2), out_dir / "training_history.json")
 
     elapsed = time.perf_counter() - t_start
     peak_mb = float(torch.cuda.max_memory_allocated() / 1e6) if device.type == "cuda" else 0.0
@@ -366,14 +404,20 @@ def train_supervised_run(
     model.load_state_dict(best_ck["model"])
     summary = {
         "run_id": cfg["run_id"], "method": cfg["method"], "arch": cfg["arch"],
+        "method_provenance": METHOD_PROVENANCE.get(cfg["method"], "Supervised baseline (matched [16,32,64,128])"),
         "params": count_params(model), "seed": cfg["seed"], "label_pct": cfg["label_pct"],
         "epochs": cfg["epochs"], "best_epoch": int(best_ep), "train_time_sec": round(elapsed, 2),
         "sec_per_epoch": round(elapsed / max(cfg["epochs"] - start_ep + 1, 1), 3),
         "peak_gpu_mb": round(peak_mb, 1),
+        "is_smoke_test": bool(cfg.get("is_smoke_test", False)),
+        "is_pilot": bool(cfg.get("is_pilot", False)),
+        "git_commit": cfg.get("git_commit", "unknown"),
+        "dataset_split_id": cfg.get("dataset_split_id", "unknown"),
+        "splits_sha256": cfg.get("splits_sha256", "unknown"),
     }
     summary.update(evaluate_and_archive(model, val_loader, device, out_dir, "val", save_probs=cfg.get("save_probs", False)))
     summary.update(evaluate_and_archive(model, test_loader, device, out_dir, "test", save_probs=cfg.get("save_probs", False)))
-    (out_dir / "summary.json").write_text(json.dumps(summary, indent=2))
+    atomic_write_text(json.dumps(summary, indent=2), out_dir / "summary.json")
     return summary
 
 
@@ -485,11 +529,11 @@ def train_ssl_run(
         eval_net = teacher_ref.model if (uses_teacher_eval and teacher_ref is not None) else student_ref
         if vd > best_dice:
             best_dice, best_ep = vd, ep
-            torch.save({"epoch": ep, "model": eval_net.state_dict(), "val_dice": vd, "val_bf1": vb}, out_dir / "best_model.pth")
+            atomic_torch_save({"epoch": ep, "model": eval_net.state_dict(), "val_dice": vd, "val_bf1": vb}, out_dir / "best_model.pth")
         t_state = teacher_ref.model.state_dict() if teacher_ref is not None else None
-        torch.save({"epoch": ep, "model": student_ref.state_dict(), "teacher": t_state, "opt": opt.state_dict(),
-                    "sched": sched.state_dict(), "best_dice": best_dice, "best_ep": best_ep, "history": history}, last_ckpt)
-        (out_dir / "training_history.json").write_text(json.dumps(history, indent=2))
+        atomic_torch_save({"epoch": ep, "model": student_ref.state_dict(), "teacher": t_state, "opt": opt.state_dict(),
+                           "sched": sched.state_dict(), "best_dice": best_dice, "best_ep": best_ep, "history": history}, last_ckpt)
+        atomic_write_text(json.dumps(history, indent=2), out_dir / "training_history.json")
 
     elapsed = time.perf_counter() - t_start
     peak_mb = float(torch.cuda.max_memory_allocated() / 1e6) if device.type == "cuda" else 0.0
@@ -500,14 +544,20 @@ def train_ssl_run(
 
     summary = {
         "run_id": cfg["run_id"], "method": method, "arch": cfg["arch"],
+        "method_provenance": METHOD_PROVENANCE.get(method, "SSL baseline (matched [16,32,64,128])"),
         "params": count_params(eval_model), "seed": cfg["seed"], "label_pct": cfg["label_pct"],
         "epochs": cfg["epochs"], "best_epoch": int(best_ep), "train_time_sec": round(elapsed, 2),
         "sec_per_epoch": round(elapsed / max(cfg["epochs"] - start_ep + 1, 1), 3),
         "peak_gpu_mb": round(peak_mb, 1),
+        "is_smoke_test": bool(cfg.get("is_smoke_test", False)),
+        "is_pilot": bool(cfg.get("is_pilot", False)),
+        "git_commit": cfg.get("git_commit", "unknown"),
+        "dataset_split_id": cfg.get("dataset_split_id", "unknown"),
+        "splits_sha256": cfg.get("splits_sha256", "unknown"),
     }
     summary.update(evaluate_and_archive(eval_model, val_loader, device, out_dir, "val", save_probs=cfg.get("save_probs", False)))
     summary.update(evaluate_and_archive(eval_model, test_loader, device, out_dir, "test", save_probs=cfg.get("save_probs", False)))
-    (out_dir / "summary.json").write_text(json.dumps(summary, indent=2))
+    atomic_write_text(json.dumps(summary, indent=2), out_dir / "summary.json")
     return summary
 
 
@@ -520,17 +570,22 @@ def build_stage_configs(stage: str, epochs: int = 75, lr: float = 1e-3) -> List[
     def add_ssl(rid, method, arch="unet", pct=10, seed=42, **kw):
         cfgs.append({"run_id": rid, "kind": "ssl", "method": method, "arch": arch, "label_pct": pct, "seed": seed, "epochs": epochs, "lr": lr, **kw})
 
-    if stage in ("pilot",):
-        for rid, fn in [
-            ("pilot_sup_unet_10", lambda: add_sup("pilot_sup_unet_10", "unet", 10, 42)),
-            ("pilot_mt_10", lambda: add_ssl("pilot_mt_10", "mean_teacher", "unet", 10, 42)),
-            ("pilot_uamt_10", lambda: add_ssl("pilot_uamt_10", "uamt", "uamt_unet", 10, 42, mc_passes=4)),
-            ("pilot_upc_10", lambda: add_ssl("pilot_upc_10", "upc", "unet", 10, 42)),
-            ("pilot_mtbassl_v2_10", lambda: add_ssl("pilot_mtbassl_v2_10", "mt_ba_ssl_v2", "mt_unet", 10, 42, save_probs=True)),
+    if stage == "pilot":
+        for fn in [
+            lambda: add_sup("pilot_sup_unet_10", "unet", 10, 42, is_pilot=True),
+            lambda: add_ssl("pilot_mt_10", "mean_teacher", "unet", 10, 42, is_pilot=True),
+            lambda: add_ssl("pilot_uamt_10", "uamt", "uamt_unet", 10, 42, mc_passes=4, is_pilot=True),
+            lambda: add_ssl("pilot_upc_10", "upc", "unet", 10, 42, is_pilot=True),
+            lambda: add_ssl("pilot_mtbassl_v2_10", "mt_ba_ssl_v2", "mt_unet", 10, 42, is_pilot=True),
         ]:
             fn()
         for c in cfgs:
             c["epochs"] = min(2, epochs)
+
+    if stage == "priority_core":
+        add_sup("sup_unet_10pct_s42", "unet", 10, 42, save_probs=True)
+        add_ssl("ssl_mtbassl_v2_10pct_s42", "mt_ba_ssl_v2", "mt_unet", 10, 42, save_probs=True)
+        add_sup("sup_unet_100pct_s42", "unet", 100, 42, save_probs=True)
 
     if stage in ("sup_backbones", "all"):
         for arch in ("unet", "att_unet", "deeplabv3p", "fpn"):
@@ -557,7 +612,7 @@ def build_stage_configs(stage: str, epochs: int = 75, lr: float = 1e-3) -> List[
         add_ssl("abl_ssl_bnd_only_10pct_s42", "mt_ba_ssl_v2", "mt_unet", 10, 42, weighting_mode="uniform", boundary_weight=0.3, cls_weight=0.0, cls_semi_supervised=False)
         add_ssl("abl_ssl_ent_bnd_nocls_10pct_s42", "mt_ba_ssl_v2", "mt_unet", 10, 42, weighting_mode="entropy_exp", boundary_weight=0.3, cls_weight=0.0, cls_semi_supervised=False)
         add_ssl("abl_mtbassl_nobnd_10pct_s42", "mt_ba_ssl_v2", "mt_unet", 10, 42, weighting_mode="entropy_exp", boundary_weight=0.0, cls_weight=0.2)
-        add_ssl("abl_mtbassl_hardtau_10pct_s42", "mt_ba_ssl_v2", "mt_unet", 10, 42, weighting_mode="hard_tau", threshold=0.90, boundary_weight=0.3, cls_weight=0.2)
+        add_ssl("abl_mtbassl_hardtau_10pct_s42", "mt_ba_ssl_v2", "mt_unet", 10, 42, weighting_mode="hard_tau", threshold=0.90, boundary_weight=0.3, cls_weight=0.2, save_probs=True)
 
     if stage in ("mechanisms", "all"):
         for wmode in ("max_prob", "entropy_linear"):
@@ -584,7 +639,7 @@ def build_stage_configs(stage: str, epochs: int = 75, lr: float = 1e-3) -> List[
 def main():
     parser = argparse.ArgumentParser(description="MT-BA-SSL Phase 2 Unified Runner")
     parser.add_argument("--stage", type=str, default="pilot",
-                        choices=["pilot", "sup_backbones", "ssl_main", "label_eff", "ablations", "mechanisms", "cls_imbalance", "multiseed", "all"])
+                        choices=["pilot", "priority_core", "sup_backbones", "ssl_main", "label_eff", "ablations", "mechanisms", "cls_imbalance", "multiseed", "all"])
     parser.add_argument("--splits-dir", type=Path, default=Path("data/splits"))
     parser.add_argument("--images-dir", type=Path, default=Path("images"))
     parser.add_argument("--masks-dir", type=Path, default=Path("masks"))
@@ -599,7 +654,10 @@ def main():
     args = parser.parse_args()
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    print(f"[Phase2] Device={device} | Stage={args.stage} | Epochs={args.epochs} | Smoke={args.smoke_test}")
+    git_commit = get_git_commit()
+    splits_sha = get_split_digest(args.splits_dir)
+    split_id = "demo7_smoke_NOT_BENCHMARK" if args.smoke_test else f"ham10000_clean_10013_sgkf20_s42_{splits_sha}"
+    print(f"[Phase2] Device={device} | Stage={args.stage} | Epochs={args.epochs} | Smoke={args.smoke_test} | Commit={git_commit} | Split={split_id}")
     args.out_root.mkdir(parents=True, exist_ok=True)
 
     if args.smoke_test:
@@ -612,12 +670,12 @@ def main():
         val_df = demo_df.iloc[4:6].reset_index(drop=True)
         test_df = demo_df.iloc[5:].reset_index(drop=True)
         cfgs = [
-            {"run_id": "smoke_sup_unet", "kind": "sup", "method": "sup_unet", "arch": "unet", "label_pct": 10, "seed": 42, "epochs": 1, "lr": 1e-3},
-            {"run_id": "smoke_meanteacher", "kind": "ssl", "method": "mean_teacher", "arch": "unet", "label_pct": 10, "seed": 42, "epochs": 1, "lr": 1e-3},
-            {"run_id": "smoke_fixmatch", "kind": "ssl", "method": "fixmatch", "arch": "unet", "label_pct": 10, "seed": 42, "epochs": 1, "lr": 1e-3},
-            {"run_id": "smoke_uamt", "kind": "ssl", "method": "uamt", "arch": "uamt_unet", "label_pct": 10, "seed": 42, "epochs": 1, "lr": 1e-3, "mc_passes": 2},
-            {"run_id": "smoke_upc", "kind": "ssl", "method": "upc", "arch": "unet", "label_pct": 10, "seed": 42, "epochs": 1, "lr": 1e-3},
-            {"run_id": "smoke_mtbassl_v2", "kind": "ssl", "method": "mt_ba_ssl_v2", "arch": "mt_unet", "label_pct": 10, "seed": 42, "epochs": 1, "lr": 1e-3, "save_probs": True},
+            {"run_id": "smoke_sup_unet", "kind": "sup", "method": "sup_unet", "arch": "unet", "label_pct": 10, "seed": 42, "epochs": 1, "lr": 1e-3, "is_smoke_test": True},
+            {"run_id": "smoke_meanteacher", "kind": "ssl", "method": "mean_teacher", "arch": "unet", "label_pct": 10, "seed": 42, "epochs": 1, "lr": 1e-3, "is_smoke_test": True},
+            {"run_id": "smoke_fixmatch", "kind": "ssl", "method": "fixmatch", "arch": "unet", "label_pct": 10, "seed": 42, "epochs": 1, "lr": 1e-3, "is_smoke_test": True},
+            {"run_id": "smoke_uamt", "kind": "ssl", "method": "uamt", "arch": "uamt_unet", "label_pct": 10, "seed": 42, "epochs": 1, "lr": 1e-3, "mc_passes": 2, "is_smoke_test": True},
+            {"run_id": "smoke_upc", "kind": "ssl", "method": "upc", "arch": "unet", "label_pct": 10, "seed": 42, "epochs": 1, "lr": 1e-3, "is_smoke_test": True},
+            {"run_id": "smoke_mtbassl_v2", "kind": "ssl", "method": "mt_ba_ssl_v2", "arch": "mt_unet", "label_pct": 10, "seed": 42, "epochs": 1, "lr": 1e-3, "save_probs": True, "is_smoke_test": True},
         ]
         bs = 2
         nw = 0
@@ -632,6 +690,11 @@ def main():
     all_summaries = []
     for cfg in cfgs:
         cfg["resume"] = not args.no_resume
+        cfg["git_commit"] = git_commit
+        cfg["dataset_split_id"] = split_id
+        cfg["splits_sha256"] = splits_sha
+        cfg.setdefault("is_smoke_test", False)
+        cfg.setdefault("is_pilot", args.stage == "pilot")
         out_dir = args.out_root / cfg["run_id"]
         out_dir.mkdir(parents=True, exist_ok=True)
         summary_path = out_dir / "summary.json"
@@ -652,7 +715,7 @@ def main():
 
         counts = np.array([(lab_df["class"].str.upper() == c).sum() for c in CLASS_NAMES])
         cfg["class_weights"] = compute_class_weights(counts, mode="effective_num").tolist()
-        (out_dir / "run_config.json").write_text(json.dumps(cfg, indent=2))
+        atomic_write_text(json.dumps(cfg, indent=2), out_dir / "run_config.json")
 
         lab_loader = DataLoader(Phase2Dataset(lab_df, args.images_dir, args.masks_dir, "labeled", args.img_size),
                                 batch_size=min(bs, len(lab_df)), shuffle=True, num_workers=nw, drop_last=len(lab_df) > bs)
@@ -672,7 +735,7 @@ def main():
         print(f"  -> val_dice={s['val_dice']:.4f} | val_bf1={s['val_bf1_2px']:.4f} | test_dice={s['test_dice']:.4f} | test_bf1={s['test_bf1_2px']:.4f} | {s['sec_per_epoch']:.2f}s/ep")
 
     master_df = pd.DataFrame(all_summaries)
-    master_df.to_csv(args.out_root / f"stage_{args.stage}_summary.csv", index=False)
+    atomic_write_text(master_df.to_csv(index=False), args.out_root / f"stage_{args.stage}_summary.csv")
     print(f"[DONE] Saved {len(all_summaries)} run summaries to {args.out_root / f'stage_{args.stage}_summary.csv'}")
 
 
