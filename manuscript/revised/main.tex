@@ -1,6 +1,6 @@
 \documentclass[11pt,a4paper]{article}
 
-\usepackage[margin=2.2cm]{geometry}
+\usepackage[margin=2.05cm]{geometry}
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
 \usepackage{lmodern}
@@ -26,7 +26,7 @@
 
 \captionsetup{font=small,labelfont=bf}
 \setlength{\parindent}{1em}
-\setlength{\parskip}{0.35em}
+\setlength{\parskip}{0.25em}
 
 \title{\textbf{Boundary-Aware Semi-Supervised Learning with Auxiliary Diagnostic Classification for Label-Efficient Skin Lesion Segmentation}}
 
@@ -36,13 +36,17 @@
   \small Amrita Vishwa Vidyapeetham, Bengaluru, Karnataka 560035, India
 }
 
-\date{\small Revised Audit-Verified Working Manuscript --- December 29, 2026}
+\date{\small Working Pre-GPU Manuscript Draft (Updated through commit \texttt{cd3f6d3}) --- December 29, 2026}
 
 \begin{document}
 \maketitle
 
+\noindent\fbox{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}{\small\textbf{Draft Status (Pre-GPU Working Report):} All mathematical specifications, code remediations, lesion-disjoint nested splits ($N{=}10{,}013$ clean images / $7{,}468$ lesions), Sobel normalization/padding audits, bibliographic metadata, and preflight AMP-safety unit tests are verified through repository commit \texttt{cd3f6d3}. Full-dataset 43-run GPU training has \textbf{not yet executed} (local VM is CPU-only without HAM10000 mask archives); no v2 performance metrics, curves, or $p$-values are fabricated or estimated. Historical legacy v1 records remain strictly segregated and labeled.}}
+
+\vspace{0.5em}
+
 \begin{abstract}
-Dense pixel-level annotation of dermoscopic skin lesions is time-consuming and subject to inter-observer variability, motivating semi-supervised learning (SSL) approaches that exploit unlabeled imagery. However, adapting classification-oriented static confidence thresholding ($\tau = 0.90$) to dense dermoscopic segmentation disproportionately excludes uncertain pixels along gradual pigment-transition borders. In this work, we present and critically audit \textbf{Multi-Task Boundary-Aware Semi-Supervised Learning (MT-BA-SSL)}, which integrates (i) a shared-encoder multi-task U-Net coupling binary lesion segmentation with a 7-class auxiliary diagnostic head, (ii) a differentiable $3\times3$ Sobel Boundary Dice consistency loss, and (iii) continuous pixel-wise Shannon-entropy confidence weighting $w(p)=\mathrm{clamp}(\exp(-\gamma H(p)),\beta_{\min},1.0)$. Through a rigorous code-level and artifact-level reproducibility audit of the existing HAM10000 benchmark implementation ($N=10{,}015$ images; 10\% labeled split, $n=701$), we separate verified historical artifacts from invalidated claims and document critical corrections implemented in MT-BA-SSL v2: resolving a double-sigmoid Dice loss bug, adding a true exponential moving average (EMA) teacher, fixing an evaluation index bug in melanoma failure counting, enabling matched-capacity comparisons (1.97M vs.\ 2.00M parameters, replacing the legacy 4.03$\times$ capacity mismatch), and introducing strictly lesion-grouped nested split generation. Historical legacy stored outputs on the image-level test cohort ($n=1{,}503$) recorded Dice~$=0.9274$ and Boundary F1~$=0.7908$ alongside overall classification accuracy~$=74.65\%$ (95\% Wilson CI: $72.39\%$--$76.79\%$; balanced accuracy~$=37.28\%$; macro ROC-AUC~$=0.8807$; $0.0\%$ recall on rare classes DF [$n=17$] and VASC [$n=22$]). Because the full 10{,}015 raw images and GPU compute were unavailable locally, previously hardcoded ablations, unverified Wilcoxon $p$-values, and unsupported cross-platform latency claims have been explicitly withdrawn. Official ISIC 2018 lesion groupings were acquired directly, revealing \textbf{42.25\% lesion leakage} (635/1,503 test images sharing a lesion with train or validation) in the archived legacy splits and enabling generation of verified zero-leakage nested splits ($10{,}013$ clean images / $7{,}468$ lesions) alongside a smoke-tested Colab/Kaggle GPU suite implementing UA-MT, UPC, and MT-BA-SSL v2. This system is a research prototype and is not clinically validated.
+Dense pixel-level annotation of dermoscopic skin lesions is time-consuming and subject to inter-observer variability, motivating semi-supervised learning (SSL) approaches that exploit unlabeled imagery. However, adapting classification-oriented static confidence thresholding ($\tau = 0.90$) to dense dermoscopic segmentation disproportionately excludes uncertain pixels along gradual pigment-transition borders. In this work, we present and rigorously audit \textbf{Multi-Task Boundary-Aware Semi-Supervised Learning (MT-BA-SSL)}, which integrates (i) a shared-encoder multi-task U-Net coupling binary lesion segmentation with a 7-class auxiliary diagnostic head, (ii) a differentiable $3\times3$ Sobel Boundary Dice consistency loss configured with numerically safe zero-background normalization, replicate padding, squared-denominator soft Dice, and FP32 AMP execution (\texttt{safe\_zero + replicate + squared}), and (iii) continuous pixel-wise Shannon-entropy confidence weighting $w(p)=\mathrm{clamp}(\exp(-\gamma H(p)),\beta_{\min},1.0)$. Through a code-level and artifact-level reproducibility audit of the existing HAM10000 implementation, we separate verified artifacts from invalidated claims and document all corrections implemented prior to full GPU retraining: resolving a double-sigmoid Dice loss bug, adding a true detached exponential moving average (EMA) teacher, fixing an evaluation index bug in melanoma failure counting, enabling capacity-matched comparisons ($1.97\mathrm{M}$ vs.\ $2.00\mathrm{M}$ parameters, replacing a legacy $4.03\times$ mismatch), wiring Sobel parameters end-to-end with runtime assertions, and fixing duplicate cells in the resumable GPU runner notebook. Official ISIC 2018 lesion groupings revealed \textbf{42.25\% lesion leakage} (635/1,503 test images sharing a lesion with train or validation) in archived legacy splits; excluding 2 degenerate full-frame masks yielded strictly lesion-disjoint nested splits ($10{,}013$ images / $7{,}468$ lesions; train $7{,}006$, validation $1{,}504$, test $1{,}503$; 10\% labeled $n=704$). Historical legacy v1 stored outputs on the image-level test cohort ($n=1{,}503$) recorded Dice~$=0.9274$ and Boundary F1~$=0.7908$ with classification accuracy~$=74.65\%$ (95\% Wilson CI: $72.39\%$--$76.79\%$; balanced accuracy~$=37.28\%$; macro ROC-AUC~$=0.8807$; $0.0\%$ recall on DF [$n=17$] and VASC [$n=22$]). All preflight checks passed under CPU FP32 and \texttt{bfloat16} autocast (with true CUDA FP16 AMP gated inside the Colab/Kaggle runner for 43 unique 75-epoch runs including 2D adaptations of UA-MT and UPC). This system is a research prototype and is not clinically validated.
 \end{abstract}
 
 \noindent\textbf{Keywords:} skin lesion segmentation; semi-supervised learning; boundary-aware loss; Shannon entropy weighting; multi-task learning; dermoscopy; reproducibility audit; HAM10000.
@@ -52,102 +56,152 @@ Automated analysis of dermoscopic imagery supports objective morphometric quanti
 
 Classical SSL algorithms originally designed for image-level classification—including Pseudo-Labeling~\cite{lee2013pseudolabel}, Mean Teacher~\cite{tarvainen2017meanteacher}, and FixMatch~\cite{sohn2020fixmatch}—are frequently adapted to dense medical segmentation. When hard confidence thresholding ($\max(p, 1-p) \ge \tau$, e.g., $\tau = 0.90$) is applied pixel-wise, ambiguous pixels along the lesion--skin transition band are systematically excluded from the unsupervised consistency loss. We analyze this phenomenon carefully rather than assuming that every excluded pixel is beneficial: exploratory diagnostics on dermoscopic predictions confirm markedly higher exclusion rates inside boundary bands than in lesion interiors or background, while also showing lower pseudo-label accuracy near boundaries.
 
-To address this trade-off without expensive Monte Carlo forward passes or offline signed-distance-transform recomputation, MT-BA-SSL combines three lightweight components: (1) an auxiliary 7-class diagnostic head attached to a shared U-Net encoder, (2) a differentiable GPU/CPU-vectorized $3\times3$ Sobel Boundary Dice loss, and (3) continuous exponential Shannon-entropy confidence weighting. Importantly, positioning segmentation as the primary task reflects the empirical reality observed in stored evaluations: 7-class diagnostic performance under 10\% labeling exhibits severe minority-class imbalance (DF and VASC recall~$=0.0\%$), making it suitable only as an auxiliary regularizer rather than a standalone clinical classifier.
+To address this trade-off without expensive Monte Carlo Dropout forward passes or offline signed-distance-transform recomputation, MT-BA-SSL combines three lightweight components: (1) an auxiliary 7-class diagnostic head attached to a shared U-Net encoder, (2) a differentiable $3\times3$ Sobel Boundary Dice loss with zero-background normalization and replicate padding, and (3) continuous exponential Shannon-entropy confidence weighting computed in a single teacher forward pass (no repeated MC-Dropout sampling). Importantly, positioning segmentation as the primary task reflects the empirical reality observed in stored evaluations: 7-class diagnostic performance under 10\% labeling exhibits severe minority-class imbalance (DF and VASC recall~$=0.0\%$), making it suitable only as an auxiliary regularizer rather than a standalone clinical classifier.
 
-\paragraph{Verified Contributions (Audit-Refined).}
-Rather than claiming individual novelty for U-Net, Sobel filters, Shannon entropy, EMA teachers, or multi-task learning—all established in prior literature—this revised manuscript makes three grounded, transparent contributions:
+\paragraph{Verified Contributions (Pre-GPU Working Status).}
+Rather than claiming individual novelty for U-Net, Sobel filters, Shannon entropy, EMA teachers, or multi-task learning—all established in prior literature—this working manuscript documents three grounded contributions:
 \begin{enumerate}
-  \item \textbf{Multi-band characterization of boundary-pixel exclusion:} Formulating and testing static-threshold boundary exclusion alongside boundary pseudo-label accuracy across multiple thresholds $\tau$ and boundary-band widths $w\in\{1,2,3,5\}$ pixels, while qualifying claims of inward shrinkage against measured area ratio and signed boundary displacement.
-  \item \textbf{Lightweight integrated formulation (MT-BA-SSL v2):} Coupling single-pass continuous entropy weighting, differentiable boundary Dice loss ($3\times3$ Sobel, with morphological and Laplacian alternatives), true detached EMA teacher updates, and an auxiliary classification head adding only $+32{,}256$ parameters ($+1.64\%$) at matched channel widths $[16,32,64,128]$.
-  \item \textbf{Open reproducibility audit and corrected codebase:} Full mathematical and artifact verification exposing legacy bugs (double-sigmoid Dice loss, 4.03$\times$ capacity mismatch, image-level splitting, hardcoded ablations, garbled classification rows, and fabricated interpolation curves), accompanied by automated regression tests, lesion-grouped nested split scripts, and a safe non-clinical research prototype.
+  \item \textbf{Multi-band characterization of boundary-pixel exclusion:} Formulating and testing static-threshold boundary exclusion alongside boundary pseudo-label accuracy across thresholds $\tau$ and band widths $w\in\{1,2,3,5\}$ pixels, while qualifying claims of inward shrinkage against measured area ratio and signed boundary displacement.
+  \item \textbf{Lightweight integrated formulation (MT-BA-SSL v2):} Coupling single-pass teacher uncertainty estimation (without MC-Dropout), differentiable boundary Dice loss (\texttt{safe\_zero + replicate + squared} Sobel, executed in FP32 for AMP safety, with morphological and Laplacian alternatives), true detached EMA teacher updates, and an auxiliary classification head adding only $+32{,}256$ parameters ($+1.64\%$) at matched widths $[16,32,64,128]$.
+  \item \textbf{Open reproducibility audit and preflight-verified GPU suite:} Full mathematical and artifact verification exposing legacy bugs (double-sigmoid Dice, $4.03\times$ capacity mismatch, $42.25\%$ image-level lesion leakage, hardcoded ablations, garbled classification rows, and fabricated interpolation curves), paired with verified bibliography entries, automated unit/preflight tests, lesion-disjoint nested splits ($10{,}013$ images / $7{,}468$ lesions), and a resumable 43-run Colab/Kaggle GPU notebook (\texttt{cd3f6d3}).
 \end{enumerate}
 
 \section{Related Work}
 \paragraph{Dermoscopic Segmentation and Classification.}
-Encoder--decoder convolutional architectures led by U-Net~\cite{ronneberger2015unet}, Attention U-Net~\cite{oktay2018attentionunet}, DeepLabV3+~\cite{chen2018deeplabv3plus}, and Feature Pyramid Networks (FPN)~\cite{lin2017fpn} remain strong data-efficient backbones for dermoscopic segmentation. On HAM10000~\cite{tschandl2018ham10000}, severe class imbalance (58.3:1 ratio between melanocytic nevi and dermatofibroma) strongly impacts multi-class diagnostic metrics. Joint segmentation and classification has been studied under full supervision (e.g., MB-DCNN~\cite{xie2020mbdcnn}) and weak supervision using multi-task auxiliary clustering~\cite{chu2021weaklesionmtl}.
+Encoder--decoder convolutional architectures led by U-Net~\cite{ronneberger2015unet}, Attention U-Net~\cite{oktay2018attentionunet}, DeepLabV3+~\cite{chen2018deeplabv3plus}, and Feature Pyramid Networks (FPN)~\cite{lin2017fpn} remain strong data-efficient backbones for dermoscopic segmentation. On HAM10000~\cite{tschandl2018ham10000}, severe class imbalance ($58.30:1$ ratio between melanocytic nevi and dermatofibroma) strongly impacts multi-class diagnostic metrics. Joint segmentation and classification has been studied under full supervision (e.g., MB-DCNN~\cite{xie2020mbdcnn}) and weak supervision using multi-task auxiliary clustering~\cite{chu2021weaklesionmtl}.
 
 \paragraph{Semi-Supervised and Boundary/Uncertainty-Aware Medical Segmentation.}
-Beyond Pseudo-Labeling~\cite{lee2013pseudolabel}, Mean Teacher~\cite{tarvainen2017meanteacher}, and FixMatch~\cite{sohn2020fixmatch}, Cross-Consistency Training (CCT)~\cite{ouali2020cct} enforces feature-perturbation invariance across decoders, while UA-MT~\cite{yu2019uamt} filters EMA targets using Monte Carlo Dropout uncertainty. More closely related to MT-BA-SSL, Dual-Task Consistency (DTC)~\cite{luo2021dtc} incorporates signed-distance maps for geometric consistency; Uncertainty-aware Pseudo-label and Consistency (UPC)~\cite{lu2023upc} replaces fixed thresholds with continuous KL-variance weighting; Contour-Aware Consistency (CAC)~\cite{li2024cac} employs a contour-enhanced auxiliary decoder; Boundary Feature Alignment~\cite{bfa2025patcog} aligns boundary representations in semi-supervised medical segmentation; and boundary-augmented attention networks continue to advance supervised dermoscopic segmentation~\cite{wang2026segman}. Table~\ref{tab:lit_matrix} summarizes the positioning of MT-BA-SSL relative to these studies. Because these prior works already establish uncertainty-weighted and boundary-aware SSL, we explicitly do \emph{not} claim to be the first boundary-aware or multi-task SSL framework.
+Beyond Pseudo-Labeling~\cite{lee2013pseudolabel}, Mean Teacher~\cite{tarvainen2017meanteacher}, and FixMatch~\cite{sohn2020fixmatch}, Cross-Consistency Training (CCT)~\cite{ouali2020cct} enforces feature-perturbation invariance across decoders, while UA-MT~\cite{yu2019uamt} filters EMA targets using repeated Monte Carlo Dropout uncertainty passes. More closely related to MT-BA-SSL, Dual-Task Consistency (DTC)~\cite{luo2021dtc} incorporates signed-distance maps for geometric consistency; Uncertainty-aware Pseudo-label and Consistency (UPC)~\cite{lu2023upc} replaces fixed thresholds with continuous KL-variance weighting; Contour-Aware Consistency (CAC)~\cite{li2024cac} employs a contour-enhanced auxiliary decoder; Boundary Feature Alignment (BFA)~\cite{bfa2025patcog} aligns boundary representations in semi-supervised medical segmentation; and boundary-augmented attention networks continue to advance supervised dermoscopic segmentation~\cite{wang2026segman}. Table~\ref{tab:lit_matrix} summarizes positioning and clarifies forward-pass structure (distinguishing training teacher+student passes from repeated MC-Dropout uncertainty sampling).
 
 \begin{table}[t]
 \centering
-\caption{Structured positioning matrix comparing representative prior work and MT-BA-SSL.}
+\caption{Structured positioning matrix comparing representative prior work and MT-BA-SSL. Note: SSL teacher--student methods require both teacher and student forward passes during training; ``1-pass uncert.'' denotes uncertainty estimation without repeated MC-Dropout passes.}
 \label{tab:lit_matrix}
 \small
 \resizebox{\linewidth}{!}{%
 \begin{tabular}{@{}lccccccc@{}}
 \toprule
-Method & Year & Supervision & Seg. & Cls. & Boundary Mech. & Uncertainty Mech. & Passes/Step \\
+Method & Year & Supervision & Seg. & Cls. & Boundary Mech. & Uncertainty Mech. & Uncert.\ Passes \\
 \midrule
-UA-MT~\cite{yu2019uamt} & 2019 & SSL & \checkmark & -- & None & MC-Dropout var. & Multi-pass \\
-MB-DCNN~\cite{xie2020mbdcnn} & 2020 & Full sup. & \checkmark & \checkmark & None & None & Single \\
+UA-MT~\cite{yu2019uamt} & 2019 & SSL & \checkmark & -- & None & MC-Dropout var. & Multi-pass ($K$) \\
+MB-DCNN~\cite{xie2020mbdcnn} & 2020 & Full sup. & \checkmark & \checkmark & None & None & N/A (1 fwd) \\
 CCT~\cite{ouali2020cct} & 2020 & SSL & \checkmark & -- & None & None & Multi-dec. \\
-DTC~\cite{luo2021dtc} & 2021 & SSL & \checkmark & -- & Signed dist. map & None & Single \\
-Chu et al.~\cite{chu2021weaklesionmtl} & 2021 & Weak sup. & \checkmark & Aux. & None & None & Single \\
-UPC~\cite{lu2023upc} & 2023 & SSL & \checkmark & -- & None & Student--teacher KL & Single \\
+DTC~\cite{luo2021dtc} & 2021 & SSL & \checkmark & -- & Signed dist. map & None & N/A (T+S) \\
+Chu et al.~\cite{chu2021weaklesionmtl} & 2021 & Weak sup. & \checkmark & Aux. & None & None & N/A (1 fwd) \\
+UPC~\cite{lu2023upc} & 2023 & SSL & \checkmark & -- & None & Student--teacher KL & 1-pass (T+S) \\
 CAC~\cite{li2024cac} & 2024 & SSL & \checkmark & -- & Contour decoder & Dual-dec. discrep. & Multi-dec. \\
-BFA~\cite{bfa2025patcog} & 2025 & SSL & \checkmark & -- & Feature alignment & Boundary-aware & Single \\
-\textbf{MT-BA-SSL (v2)} & \textbf{2026} & \textbf{SSL (10\%)} & \textbf{\checkmark} & \textbf{Aux.} & \textbf{Sobel Dice} & \textbf{Exp.\ entropy $w(p)$} & \textbf{Single} \\
+BFA~\cite{bfa2025patcog} & 2026$^{\ast}$ & SSL & \checkmark & -- & Feature alignment & Boundary-aware & 1-pass (T+S) \\
+\textbf{MT-BA-SSL (v2)} & \textbf{2026} & \textbf{SSL (10\%)} & \textbf{\checkmark} & \textbf{Aux.} & \textbf{Sobel Dice} & \textbf{Exp.\ entropy $w(p)$} & \textbf{1-pass (T+S)} \\
 \bottomrule
+\multicolumn{8}{@{}l}{\footnotesize $^{\ast}$Published online June 2025; journal issue February 2026 (\emph{Pattern Recognition}, 170:111946).}
 \end{tabular}%
 }
 \end{table}
 
 \section{Materials, Data Audit, and Partitioning}
-\paragraph{Dataset Provenance.}
-This project utilizes the public HAM10000 dataset~\cite{tschandl2018ham10000} ($N=10{,}015$ RGB dermoscopic images, native resolution $600\times450$, CC BY-NC 4.0) paired with binary lesion segmentation masks following the ISIC/Tschandl naming convention (\texttt{ISIC\_XXXXXXX\_segmentation.png}). All metadata records in \texttt{GroundTruth.csv} and \texttt{semiSeg/data/master\_dataset.csv} match with zero missing or multi-label entries across seven classes (Table~\ref{tab:dataset}). Two archived mask entries report full-image foreground coverage (\texttt{ISIC\_0026042}, \texttt{ISIC\_0029819}; area $=270{,}000$ px). Notably, only 7 demo image--mask pairs are included inside the audited repository; the remaining 10{,}008 raw images/masks and \texttt{HAM10000\_metadata.csv} were unavailable locally.
+\paragraph{Dataset Provenance and Exclusions.}
+This project utilizes the public HAM10000 dataset~\cite{tschandl2018ham10000} ($N=10{,}015$ RGB dermoscopic images, native resolution $600\times450$, CC BY-NC 4.0) paired with binary lesion segmentation masks following the ISIC/Tschandl naming convention (\texttt{ISIC\_\allowbreak XXXXXXX\_\allowbreak segmentation.png}). Official ISIC 2018 Task~3 lesion metadata (\texttt{ISIC2018\_\allowbreak Task3\_\allowbreak Training\_\allowbreak LesionGroupings.csv}) record $7{,}470$ unique lesions with $0$ diagnostic label mismatches against \texttt{GroundTruth.csv} and $0$ conflicting intra-lesion diagnoses (confirmation types: 5,340 histopathology, 3,704 serial imaging, 902 expert consensus, 69 confocal). Two archived mask entries exhibit mathematically degenerate full-image foreground coverage (\texttt{ISIC\_0026042}, \texttt{ISIC\_0029819}; \texttt{mask\_ratio}=1.0, area $=270{,}000$ px) and are excluded via \texttt{data/\allowbreak metadata/\allowbreak dataset\_\allowbreak exclusion\_\allowbreak manifest.csv}; three extreme non-degenerate masks are retained and flagged (\texttt{ISIC\_0024975}, \texttt{ISIC\_0030520}, \texttt{ISIC\_0030639}). Only 7 demo image--mask pairs exist locally in the audited repository; the full 10{,}013 clean raw image--mask pairs are fetched and verified automatically inside the GPU runner notebook.
 
 \begin{table}[t]
 \centering
-\caption{Verified HAM10000 class distribution across the archived image-level split CSVs ($N=10{,}015$).}
-\label{tab:dataset}
+\caption{Verified lesion-disjoint HAM10000 cohort distribution ($N=10{,}013$ clean images; $7{,}468$ unique lesions; 2 degenerate full-frame masks excluded).}
+\label{tab:corrected_cohort}
 \small
-\begin{tabular}{@{}lrrrrrrr@{}}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}lcrrrrrrrr@{}}
 \toprule
-Class & Code (\texttt{id}) & Total & Share (\%) & Train & Val & Test & Imbalance vs.\ NV \\
+Disease & Code & Images & Lesions & Train & Val & Test & Labeled 10\% & Unlabeled 90\% & Ratio vs.\ NV \\
 \midrule
-Actinic keratosis / IEC & AKIEC (0) & 327 & 3.27 & 229 & 49 & 49 & 20.50:1 \\
-Basal cell carcinoma & BCC (1) & 514 & 5.13 & 360 & 77 & 77 & 13.04:1 \\
-Benign keratosis-like & BKL (2) & 1,099 & 10.97 & 769 & 165 & 165 & 6.10:1 \\
-Dermatofibroma & DF (3) & 115 & 1.15 & 81 & 17 & 17 & 58.30:1 \\
-Melanoma & MEL (4) & 1,113 & 11.11 & 779 & 167 & 167 & 6.02:1 \\
-Melanocytic nevus & NV (5) & 6,705 & 66.95 & 4,693 & 1,006 & 1,006 & 1.00:1 \\
-Vascular lesion & VASC (6) & 142 & 1.42 & 99 & 21 & 22 & 47.22:1 \\
+Actinic keratosis / IEC & AKIEC & 327 & 228 & 226 & 51 & 50 & 26 & 200 & 20.50:1 \\
+Basal cell carcinoma & BCC & 514 & 327 & 358 & 78 & 78 & 37 & 321 & 13.04:1 \\
+Benign keratosis-like & BKL & 1,098 & 726 & 768 & 165 & 165 & 76 & 692 & 6.11:1 \\
+Dermatofibroma & DF & 115 & 73 & 81 & 17 & 17 & 6 & 75 & 58.30:1 \\
+Melanoma & MEL & 1,112 & 613 & 781 & 166 & 165 & 79 & 702 & 6.03:1 \\
+Melanocytic nevus & NV & 6,705 & 5,403 & 4,692 & 1,006 & 1,007 & 469 & 4,223 & 1.00:1 \\
+Vascular lesion & VASC & 142 & 98 & 100 & 21 & 21 & 11 & 89 & 47.22:1 \\
 \midrule
-\textbf{Total} & -- & \textbf{10,015} & \textbf{100.00} & \textbf{7,010} & \textbf{1,502} & \textbf{1,503} & \textbf{58.30:1} \\
+\textbf{Total} & -- & \textbf{10,013} & \textbf{7,468} & \textbf{7,006} & \textbf{1,504} & \textbf{1,503} & \textbf{704} & \textbf{6,302} & \textbf{58.30:1} \\
 \bottomrule
-\end{tabular}
+\end{tabular}%
+}
 \end{table}
 
-\paragraph{Leakage Audit and Corrected Split Protocol.}
-Cross-referencing the archived splits ($7{,}010 / 1{,}502 / 1{,}503$) against the official ISIC 2018 Task~3 lesion groupings (\texttt{ISIC2018\_\allowbreak Task3\_\allowbreak Training\_\allowbreak LesionGroupings.csv}, $10{,}015$ images, $7{,}470$ unique lesions, $0$ label mismatches against \texttt{GroundTruth.csv}, $0$ conflicting intra-lesion diagnoses) \textbf{definitively quantified severe lesion leakage} in the legacy image-level splits produced by \texttt{02\_\allowbreak phase2\_\allowbreak dataset\_\allowbreak preparation.ipynb}: \textbf{516 lesions} overlapped between train and validation ($538/1{,}502 = 35.82\%$ of validation images), \textbf{522 lesions} overlapped between train and test ($550/1{,}503 = 36.59\%$ of test images), \textbf{141 lesions} overlapped between validation and test, and \textbf{635/1,503 (42.25\%)} of legacy test images belonged to a lesion present in train or validation. Furthermore, the archived 50\% labeled subset was not nested ($\mathcal{D}_{30} \cap \mathcal{D}_{50} = 2{,}038/2{,}103$). In the unlabeled dataset loader (\texttt{UnlabeledDataset}), ground-truth masks and diagnostic labels are strictly withheld (\texttt{load\_masks=False}). Excluding only the 2 mathematically degenerate full-frame masks (\texttt{ISIC\_0026042}, \texttt{ISIC\_0029819}; \texttt{mask\_ratio}=1.0, recorded in \texttt{data/\allowbreak metadata/\allowbreak dataset\_\allowbreak exclusion\_\allowbreak manifest.csv}), we executed \texttt{semiSeg/\allowbreak src/\allowbreak prepare\_\allowbreak lesion\_\allowbreak splits.py} (20-fold \texttt{StratifiedGroupKFold} grouped by \texttt{lesion\_id}, seed~42) on the remaining $10{,}013$ images ($7{,}468$ lesions), yielding \textbf{zero lesion overlap} across train ($7{,}006$ images / $5{,}227$ lesions), validation ($1{,}504$ / $1{,}122$), and test ($1{,}503$ / $1{,}119$) with strictly nested SSL subsets ($5\%$: $347$, $10\%$: $704$, $20\%$: $1{,}406$, $30\%$: $2{,}098$, $50\%$: $3{,}493$). Official external ISIC archives verified \textbf{0 image-ID overlap} with HAM10000 for \texttt{ISBI 2016 Test} ($379$ masks) and \texttt{ISIC 2018 Task 1 Test} ($1{,}000$ masks), with perceptual \texttt{dHash-64} checks built into \texttt{external\_eval.py}. Because the original draft also inspected test-set melanoma errors before suggesting $\tau_{\mathrm{mel}}=0.15$, the historical test split is treated as previously exposed.
+\begin{table}[t]
+\centering
+\caption{Strictly nested lesion-disjoint labeled subsets within the HAM10000 training partition ($7{,}006$ images / $5{,}227$ lesions).}
+\label{tab:nested_ssl}
+\small
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}lrrrrrrrrrrr@{}}
+\toprule
+Fraction & Lab.\ Img & Lab.\ Les. & Unlab.\ Img & Unlab.\ Les. & AKIEC & BCC & BKL & DF & MEL & NV & VASC \\
+\midrule
+5\% & 347 & 262 & 6,659 & 4,965 & 15 & 19 & 37 & 4 & 39 & 229 & 4 \\
+10\% & 704 & 523 & 6,302 & 4,704 & 26 & 37 & 76 & 6 & 79 & 469 & 11 \\
+20\% & 1,406 & 1,045 & 5,600 & 4,182 & 46 & 72 & 156 & 11 & 156 & 944 & 21 \\
+30\% & 2,098 & 1,567 & 4,908 & 3,660 & 76 & 107 & 227 & 20 & 232 & 1,408 & 28 \\
+50\% & 3,493 & 2,613 & 3,513 & 2,614 & 116 & 181 & 382 & 38 & 386 & 2,344 & 46 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\paragraph{Leakage Audit and Corrected Lesion-Disjoint Partitioning.}
+Cross-referencing the archived legacy image-level splits ($7{,}010 / 1{,}502 / 1{,}503$) against official ISIC 2018 lesion groupings \textbf{definitively quantified severe lesion leakage}: \textbf{516 lesions} overlapped between train and validation ($538/1{,}502 = 35.82\%$), \textbf{522 lesions} overlapped between train and test ($550/1{,}503 = 36.59\%$), \textbf{141 lesions} overlapped between validation and test, and \textbf{635/1,503 (42.25\%)} of legacy test images belonged to a lesion present in train or validation. Moreover, the archived 50\% subset was not nested ($\mathcal{D}_{30} \cap \mathcal{D}_{50} = 2{,}038/2{,}103$). Running \texttt{semiSeg/\allowbreak src/\allowbreak prepare\_\allowbreak lesion\_\allowbreak splits.py} (20-fold \texttt{StratifiedGroupKFold} grouped by \texttt{lesion\_id}, seed~42) on the $10{,}013$ clean images yielded \textbf{zero lesion overlap} across train, validation, and test (Table~\ref{tab:corrected_cohort}) and strictly nested SSL subsets (Table~\ref{tab:nested_ssl}). Because HAM10000 omits \texttt{patient\_id}, we describe this precisely as \emph{lesion-disjoint partitioning} rather than guaranteeing patient-level independence. In \texttt{UnlabeledDataset}, masks and class labels are strictly withheld (\texttt{load\_masks=False}). Official external ISIC archives verified \textbf{0 image-ID overlap} with HAM10000 for \texttt{ISBI 2016 Test} ($379$ masks) and \texttt{ISIC 2018 Task 1 Test} ($1{,}000$ masks); perceptual near-duplicate screening (\texttt{dHash-64}, exact and Hamming distance $\le 6$) is enforced inside \texttt{external\_eval.py}. Because historical development inspected test-set melanoma errors ($\tau_{\mathrm{mel}}=0.15$), the internal HAM10000 test cohort is disclosed as previously exposed.
 
 \paragraph{Preprocessing and Spatial Alignment.}
 All images and masks are resized to $192\times192$ (bilinear for RGB images, nearest-neighbor for binary masks) and ImageNet-normalized. Inspection of \texttt{semiSeg/src/transforms.py} confirmed that \texttt{SSLWeakStrongTransform} applies \emph{shared} geometric transformations (horizontal/vertical flips, $p=0.5$; random rotation $\pm 15^\circ$, $p=0.5$) before applying photometric-only perturbations (\texttt{ColorJitter(0.4, 0.4, 0.4, 0.1)}, Gaussian blur, additive Gaussian noise) to the strong view. Thus, teacher and student outputs remain pixel-aligned. Unit tests verified binary mask integrity and image--mask alignment (IoU~$=1.0000$ on synthetic geometric masks). Note that earlier manuscript descriptions claiming $\pm 45^\circ$ rotations, elastic warping, Cutout, AutoContrast, and sharpness jitter did not match the actual code.
 
-\section{Proposed MT-BA-SSL Framework (Verified Architecture and Corrections)}
-Figure~\ref{fig:arch} illustrates the verified MT-BA-SSL architecture, highlighting discrepancies between legacy v1 and audit-corrected v2.
+\section{Proposed MT-BA-SSL Framework and Mathematical Refinement}
+Figure~\ref{fig:arch} presents the standalone architecture of the corrected MT-BA-SSL (v2) framework, combining a shared-encoder multi-task U-Net, detached EMA teacher, shared geometric augmentation with weak/strong photometric views, continuous entropy confidence weighting, and differentiable Sobel Boundary Dice alignment.
 
 \begin{figure}[t]
   \centering
-  \includegraphics[width=0.98\linewidth]{../figures/fig1_architecture_verified.pdf}
-  \caption{Verified MT-BA-SSL architecture comparing legacy v1 against audit-corrected v2 (single-sigmoid Dice, true EMA teacher, matched-capacity $[16,32,64,128]$ option, ReLU + \texttt{BatchNorm1d} classification head, zero-padded Sobel operator).}
+  \includegraphics[width=0.98\linewidth]{../figures/fig1_mt_ba_ssl_final_architecture.pdf}
+  \caption{Standalone MT-BA-SSL (v2) architecture illustrating labeled and unlabeled pipelines, shared geometric augmentation, EMA teacher update, continuous entropy weighting $w(p)$, differentiable Sobel Boundary Dice consistency, auxiliary 7-class diagnostic head, and combined objective. (Legacy v1 vs.\ v2 audit comparisons are retained in the supplementary audit report.)}
   \label{fig:arch}
 \end{figure}
 
 \paragraph{MultiTaskUNet.}
 The shared encoder consists of four \texttt{DoubleConv} stages (Conv$3\times3$--BatchNorm--ReLU, twice) separated by $2\times2$ max-pooling, followed by a bottleneck stage of channel depth $2C_4$. The segmentation decoder performs bilinear upsampling ($2\times$), direct skip-connection concatenation, \texttt{DoubleConv}, and a $1\times1$ convolution outputting segmentation logits $S\in\mathbb{R}^{B\times1\times H\times W}$. The auxiliary classification head applies global average pooling to the bottleneck, followed by $\mathrm{Dropout}(0.3)\rightarrow\mathrm{Linear}(2C_4,128)\rightarrow\mathrm{BatchNorm1d}(128)\rightarrow\mathrm{ReLU}\rightarrow\mathrm{Dropout}(0.15)\rightarrow\mathrm{Linear}(128,7)$. (Legacy v1 used $[32,64,128,256]$, yielding 7{,}916{,}424 parameters; matched-capacity v2 uses $[16,32,64,128]$, yielding 1{,}998{,}152 parameters—only $+1.64\%$ over the 1{,}965{,}896-parameter U-Net baseline.)
 
-\paragraph{Differentiable Sobel Boundary Dice Loss.}
-Using fixed non-trainable $3\times3$ Sobel kernels $K_x, K_y$ scaled by $1/4$ with zero padding (\texttt{padding=1}), the gradient magnitude map for a probability tensor $P\in[0,1]^{B\times1\times H\times W}$ is
+\paragraph{Differentiable Sobel Boundary Dice Loss and Normalization/Padding Audit.}
+Using fixed non-trainable $3\times3$ Sobel kernels $K_x, K_y$ scaled by $1/4$, the audit separately investigated two sources of non-zero boundary loss on identical maps: (i) the flat-region floor $\sqrt{\epsilon_g}\approx 3.16\times10^{-4}$ introduced by $\epsilon_g=10^{-7}$ inside the square root (\texttt{legacy\_eps}), and (ii) linear-denominator soft Dice producing non-zero loss for identical fractional-valued maps. Synthetic benchmarks ($192\times192$; Table~\ref{tab:sobel_audit}, Fig.~\ref{fig:sobel_audit}) compare \texttt{legacy\_eps}, numerically safe zero-background gradient magnitude (\texttt{safe\_zero}), and floor subtraction (\texttt{floor\_sub}) across linear and squared soft-Dice denominators. Adopting \textbf{\texttt{safe\_zero + replicate + squared}} yields $0.0000$ loss on identical binary, fractional, empty, and full pairs, preserves monotonic contour-shift sensitivity ($0.2349 < 0.5748 < 0.8279$ at $1/2/5$ px), cuts synthetic border-touching outer-frame edge sum from $170.5811$ (\texttt{zero} padding) to $4.0$ (\texttt{replicate}; full-mask fake frame sum drops from $764.0$ to $0.0$), and executes cleanly in \texttt{float32} to prevent epsilon underflow under CUDA FP16 AMP. A controlled validation run (\texttt{mech\_sobel\_legacy\_10pct\_s42}) retains \texttt{legacy\_eps + zero + linear} to quantify the empirical impact during GPU training.
 \begin{equation}
-  E(P) = \mathrm{clamp}\!\left(\sqrt{(P * K_x)^2 + (P * K_y)^2 + \epsilon_g},\;0,\;1\right), \quad \epsilon_g = 10^{-7}.
+  E(P) = \mathrm{clamp}\!\left(\sqrt{(P *_{\mathrm{rep}} K_x)^2 + (P *_{\mathrm{rep}} K_y)^2 + \epsilon_s} - \sqrt{\epsilon_s},\;0,\;1\right), \quad \text{zeroed where } G_x^2+G_y^2 = 0.
 \end{equation}
-The Boundary Dice loss penalizes edge mismatch between strong-view student probabilities $P_s$ and weak-view teacher target $T_w$ (soft probabilities in actual code, optionally binarized in v2):
 \begin{equation}
-  \mathcal{L}_{\mathrm{bnd}}(P_s, T_w) = 1 - \frac{2\sum E(P_s)E(T_w) + s}{\sum E(P_s) + \sum E(T_w) + s}, \quad s = 1.0.
+  \mathcal{L}_{\mathrm{bnd}}(P_s, T_w) = 1 - \frac{2\sum E(P_s)E(T_w) + s}{\sum E(P_s)^2 + \sum E(T_w)^2 + s}, \quad s = 1.0 \quad (\text{FP32}).
 \end{equation}
-Audit verification noted that $\sqrt{\epsilon_g}\approx 3.16\times10^{-4}$ contributes a non-zero background floor across flat regions (summing to $11.66$ on $192\times192$), yielding $\mathcal{L}_{\mathrm{bnd}}\approx 0.0176$ even for identical binary masks. Differentiable morphological gradient and Laplacian alternatives are implemented in \texttt{proposed\_losses.py} for planned operator comparisons.
+Note that for empty-versus-full mask pairs, boundary maps are identically flat ($\mathcal{L}_{\mathrm{bnd}}=0.0$), so the combined segmentation objective relies on BCE and region Dice to penalize catastrophic inversions (verified in preflight: BCE~$=10.0$, Dice~$=0.9999$, total~$=5.5$). Differentiable morphological gradient and Laplacian alternatives remain implemented in \texttt{proposed\_losses.py} for operator ablations.
+
+\begin{table}[t]
+\centering
+\caption{Controlled synthetic Sobel normalization and Dice-denominator audit ($192\times192$, batch 4). Bold row indicates canonical v2 configuration wired through the GPU suite.}
+\label{tab:sobel_audit}
+\small
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}lrrrrrrrr@{}}
+\toprule
+Formulation & Ident.\ Bin. & Ident.\ Frac. & Shift 1px & Shift 2px & Shift 5px & Empty/Full & Border Id. & ms/iter \\
+\midrule
+\texttt{legacy\_eps + linear} & 0.1479 & 0.6545 & 0.3479 & 0.6374 & 0.8528 & 0.9586 & 0.0345 & 46.8 \\
+\texttt{legacy\_eps + squared} & 0.0000 & 0.0000 & 0.2347 & 0.5745 & 0.8273 & 0.0000 & 0.0000 & 24.5 \\
+\texttt{safe\_zero + linear} & 0.1282 & 0.6470 & 0.3329 & 0.6293 & 0.8499 & 0.0000 & 0.0016 & 55.8 \\
+\textbf{\texttt{safe\_zero + squared}} & \textbf{0.0000} & \textbf{0.0000} & \textbf{0.2349} & \textbf{0.5748} & \textbf{0.8279} & \textbf{0.0000} & \textbf{0.0000} & \textbf{28.7} \\
+\texttt{floor\_sub + linear} & 0.1283 & 0.6472 & 0.3331 & 0.6295 & 0.8500 & 0.0000 & 0.0020 & 28.2 \\
+\texttt{floor\_sub + squared} & 0.0000 & 0.0000 & 0.2349 & 0.5749 & 0.8279 & 0.0000 & 0.0000 & 30.4 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.96\linewidth]{../figures/fig_sobel_math_audit.pdf}
+  \caption{Synthetic Sobel normalization, Dice-denominator, and padding audit ($192\times192$), demonstrating removal of flat-region identity loss under \texttt{safe\_zero + squared} and elimination of artificial outer-border gradients under \texttt{replicate}/\texttt{reflect} padding (all 7 local demo masks had 0 border-touching foreground pixels).}
+  \label{fig:sobel_audit}
+\end{figure}
 
 \paragraph{Continuous Shannon-Entropy Confidence Weighting.}
 For pixel probability $p\in[\epsilon_e, 1-\epsilon_e]$ ($\epsilon_e=10^{-7}$), the binary Shannon entropy in bits is $H(p) = -p\log_2 p - (1-p)\log_2(1-p) \in [0,1]$. The pixel weight is
@@ -168,14 +222,14 @@ The reproducibility audit discovered a critical double-sigmoid bug in legacy v1:
 \begin{equation}
   \mathcal{L}_{\mathrm{wDice}}(P, Y, W) = 1 - \frac{2\sum W \cdot P \cdot Y + \epsilon}{\sum W \cdot P + \sum W \cdot Y + \epsilon}.
 \end{equation}
-The joint training objective in v2 combines supervised multi-task loss (with \texttt{label\_smoothing=0.05} on cross-entropy), entropy-weighted unsupervised segmentation consistency, boundary Dice loss, and optional pseudo-labeled classification consistency ($\tau_{\mathrm{cls}}=0.70$), using a detached EMA teacher $\theta' \leftarrow \alpha\theta' + (1-\alpha)\theta$ ($\alpha=0.99$) with independent ramp-up horizons and optional supervised warm-up. Algorithm~1 summarizes v2.
+The joint training objective in v2 combines supervised multi-task loss (with \texttt{label\_smoothing=0.05} on cross-entropy), entropy-weighted unsupervised segmentation consistency, boundary Dice loss, and optional pseudo-labeled classification consistency ($\tau_{\mathrm{cls}}=0.70$), using a detached EMA teacher $\theta' \leftarrow \alpha\theta' + (1-\alpha)\theta$ ($\alpha=0.99$) with independent ramp-up horizons and optional supervised warm-up. Algorithm~1 summarizes one training step; inference uses the EMA teacher checkpoint selected strictly on validation Dice.
 
 \begin{figure}[t]
 \centering
 \fbox{\parbox{0.96\linewidth}{\small
 \textbf{Algorithm 1: Audit-Corrected MT-BA-SSL (v2) Training Step}\\[2pt]
 \hrule\vspace{3pt}
-\textbf{Require:} Labeled batch $(X_L, Y_L, C_L)$, unlabeled pair $(X_U^w, X_U^s)$ (shared geometry), student $F_\theta$, EMA teacher $F_{\theta'}$, weights $(w_{\mathrm{bnd}}, w_{\mathrm{cls}}, \lambda_{\max})$, ramp-up weights $\lambda_u(t), \lambda_b(t)$.
+\textbf{Require:} Labeled batch $(X_L, Y_L, C_L)$, unlabeled pair $(X_U^w, X_U^s)$ (shared geometry), student $F_\theta$, EMA teacher $F_{\theta'}$, canonical Sobel (\texttt{safe\_zero + replicate + squared}, FP32), weights $(w_{\mathrm{bnd}}, w_{\mathrm{cls}}, \lambda_{\max})$, ramp-up weights $\lambda_u(t), \lambda_b(t)$.
 \begin{enumerate}\setlength{\itemsep}{1pt}\setlength{\topsep}{2pt}
   \item $(S_L, \hat{c}_L) \gets F_\theta(X_L)$;\; $P_L \gets \sigma(S_L)$.
   \item $\mathcal{L}_{\mathrm{sup}} \gets 0.5\mathcal{L}_{\mathrm{BCE}}(S_L, Y_L) + 0.5\mathcal{L}_{\mathrm{Dice}}(P_L, Y_L) + w_{\mathrm{bnd}}\mathcal{L}_{\mathrm{bnd}}(P_L, Y_L) + w_{\mathrm{cls}}\mathcal{L}_{\mathrm{CE}}(\hat{c}_L, C_L)$.
@@ -187,6 +241,31 @@ The joint training objective in v2 combines supervised multi-task loss (with \te
 \end{enumerate}
 }}
 \end{figure}
+
+\paragraph{End-to-End Preflight Verification and Staged 43-Run GPU Protocol.}
+Prior to GPU execution, end-to-end wiring checks (\texttt{semiSeg/\allowbreak src/\allowbreak gpu\_\allowbreak preflight\_\allowbreak verify.py}, commit \texttt{4bc75df}) identified and resolved four latent gaps: Sobel settings previously defaulted silently inside \texttt{MultiTaskLoss} and \texttt{ProposedSSLTrainer}, were not exposed as CLI flags in \texttt{run\_phase2\_suite.py}, and risked epsilon underflow under FP16 AMP. All parameters are now wired end-to-end with runtime assertions and logged into every \texttt{run\_config.json}/\texttt{summary.json}, and duplicate stale cells were removed from \texttt{MT\_BA\_SSL\_Phase2\_GPU\_Runner.ipynb} (commit \texttt{cd3f6d3}). Table~\ref{tab:preflight} summarizes preflight results. Full training executes \textbf{43 unique 75-epoch runs} starting with a 2-epoch pilot review gate and \texttt{priority\_core} (\texttt{sup\_unet\_10pct\_s42}, \texttt{ssl\_fixmatch\_v2\_10pct\_s42}, \texttt{ssl\_mtbassl\_v2\_10pct\_s42}, \texttt{sup\_unet\_100pct\_s42}); modern baselines \texttt{UA-MT} and \texttt{UPC} are explicitly labeled as \emph{2D adaptations} (not 3D V-Net reproductions).
+
+\begin{table}[t]
+\centering
+\caption{GPU preflight verification results (\texttt{results/audit/gpu\_preflight\_verification.json}; wiring \texttt{PASS}; 9/9 unit tests \texttt{PASS}; 7/7 isolated smoke runs \texttt{PASS}). True CUDA FP16 AMP is gated automatically inside Cell~6 of the Colab/Kaggle notebook.}
+\label{tab:preflight}
+\small
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Preflight Check (\texttt{safe\_zero + replicate + squared}) & CPU \texttt{float32} & CPU \texttt{bfloat16} autocast \\
+\midrule
+Identical binary / fractional masks (\texttt{BoundaryDiceLoss}) & 0.0 / 0.0 & 0.0 / 0.0 \\
+Empty vs.\ full (boundary-only loss) & 0.0 & 0.0 \\
+Empty vs.\ full (combined BCE / Dice / total) & 10.0 / 0.9999 / 5.5 & 10.0 / 0.9999 / 5.5 \\
+Full vs.\ empty (combined total) & 5.5 & 5.5 \\
+Border-touch frame edge sum (\texttt{zero} vs.\ \texttt{replicate}) & 170.5811 vs.\ 4.0 & 170.5781 vs.\ 4.0 \\
+Empty-vs-full / flat-region gradients finite & \texttt{true} / \texttt{true} & \texttt{true} / \texttt{true} \\
+Flat-region max $|\nabla|$ & 0.0 & 0.0 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
 
 \section{Audit-Verified Results and Legacy Benchmark Records}
 We strictly separate (i) newly verified exact computations (complexity, TOPSIS, classification arithmetic, unit tests), (ii) stored historical legacy outputs (explicitly qualified with their protocol limitations), and (iii) exploratory 7-sample demo diagnostics.
@@ -328,10 +407,10 @@ Using the only 7 raw image--mask pairs present locally (4 train-unlabeled, 1 val
 The Streamlit application (\texttt{app.py}, \texttt{semiSeg/app.py}) has been revised strictly as an interactive \emph{research prototype} displaying predicted masks, Sobel gradient maps, Shannon-entropy maps, uncalibrated softmax scores, and image-space pixel morphometrics. All unsupported biopsy recommendations, surgical-margin prescriptions, follow-up intervals, uncalibrated millimeter conversions, and fabricated patient vignettes have been removed, replaced with a prominent non-clinical-use disclaimer.
 
 \paragraph{Key Limitations.}
-(1) \emph{Missing full raw imagery and GPU compute:} Full retraining of MT-BA-SSL v2, controlled ablations, modern SSL baselines (UA-MT, UPC), multi-seed variance estimation ($\ge3$ seeds), and external zero-shot evaluation (ISBI 2016 Test / ISIC 2018 Task 1 Test / PH2) could not be executed on CPU-only local hardware and are packaged for one-click execution in \texttt{notebooks/\allowbreak MT\_\allowbreak BA\_\allowbreak SSL\_\allowbreak Phase2\_\allowbreak GPU\_\allowbreak Runner.ipynb}. (2) \emph{Legacy image-level split leakage:} Archived historical runs leaked \textbf{522 train--test lesions} (550/1,503 = 36.59\%) and \textbf{635/1,503 (42.25\%)} test images across train/validation boundaries; HAM10000 also lacks \texttt{patient\_id}. (3) \emph{Historical test-set exposure:} Prior post-hoc threshold inspection precludes describing the legacy test split as untouched. (4) \emph{Classification imbalance:} With 10\% labeled supervision and severe imbalance (58.3:1), the auxiliary head exhibits poor minority recall (DF/VASC~$=0.0\%$) and is not clinically viable. (5) \emph{Dataset demographic bias:} HAM10000 predominantly reflects lighter skin phototypes; cross-skin-tone generalization remains unassessed. (6) \emph{Missing per-sample legacy predictions:} Paired lesion-clustered significance tests, HD95/ASSD/RAE full-cohort metrics, and calibration curves (ECE, Brier, PR-AUC) await full-dataset v2 GPU inference.
+(1) \emph{Missing full raw imagery and GPU compute:} Full retraining of MT-BA-SSL v2 (43 unique 75-epoch runs), controlled ablations, 2D adaptations of modern SSL baselines (UA-MT, UPC), multi-seed variance estimation ($\ge3$ seeds), true CUDA FP16 AMP verification, and external zero-shot evaluation (ISBI 2016 Test / ISIC 2018 Task 1 Test / optional PH2 with \texttt{dHash-64} overlap screening) could not execute on CPU-only local hardware without the HAM10000 mask archive and are packaged inside \texttt{notebooks/\allowbreak MT\_\allowbreak BA\_\allowbreak SSL\_\allowbreak Phase2\_\allowbreak GPU\_\allowbreak Runner.ipynb} (commit \texttt{cd3f6d3}). (2) \emph{Legacy image-level split leakage:} Archived historical runs leaked \textbf{522 train--test lesions} (550/1,503 = 36.59\%) and \textbf{635/1,503 (42.25\%)} test images across train/validation boundaries; HAM10000 also lacks \texttt{patient\_id}, so corrected splits guarantee lesion-disjointness rather than patient-level independence. (3) \emph{Historical test-set exposure:} Prior post-hoc threshold inspection precludes describing the internal test split as untouched. (4) \emph{Classification imbalance:} With 10\% labeled supervision and severe imbalance ($58.30:1$), the auxiliary head exhibits poor minority recall (DF/VASC~$=0.0\%$) and is not clinically viable. (5) \emph{Dataset demographic bias:} HAM10000 predominantly reflects lighter skin phototypes; cross-skin-tone generalization remains unassessed. (6) \emph{Missing per-sample legacy predictions:} Paired lesion-clustered significance tests, HD95/ASSD/RAE full-cohort metrics, and calibration curves (ECE, Brier, PR-AUC) await full-dataset v2 GPU inference.
 
 \section{Conclusion}
-This study presents MT-BA-SSL together with a comprehensive reproducibility audit separating verifiable engineering facts from flawed legacy artifacts. While static confidence thresholding measurably excludes uncertain dermoscopic boundary pixels at higher rates than interior regions, confirming whether continuous entropy weighting paired with Sobel Boundary Dice yields statistically significant, capacity-matched gains over classical and modern SSL baselines requires executing the corrected v2 pipeline on strictly lesion-grouped splits across multiple random seeds and external datasets. All code fixes, automated tests, verified zero-leakage splits ($10{,}013$ images / $7{,}468$ lesions), modern SSL adaptations (UA-MT, UPC), and a smoke-tested Colab/Kaggle GPU runner are ready for execution.
+This working manuscript documents MT-BA-SSL alongside a comprehensive reproducibility audit separating verifiable engineering, mathematical, and dataset facts from flawed legacy artifacts. While static confidence thresholding measurably excludes uncertain dermoscopic boundary pixels at higher rates than interior regions, confirming whether continuous entropy weighting paired with FP32 \texttt{safe\_zero + replicate + squared} Sobel Boundary Dice yields statistically significant, capacity-matched gains over classical and modern SSL baselines (UA-MT and UPC 2D adaptations) requires executing the corrected v2 pipeline on strictly lesion-disjoint splits across multiple random seeds and external datasets. All code fixes, end-to-end Sobel parameter wiring, preflight CPU FP32/\texttt{bfloat16} checks, automated unit tests, verified lesion-disjoint splits ($10{,}013$ images / $7{,}468$ lesions), verified bibliography metadata, and a cleaned resumable Colab/Kaggle GPU runner (commit \texttt{cd3f6d3}) are ready for execution; full scientific conclusions will be finalized upon completion of the 43-run GPU suite.
 
 \section*{Declarations}
 \paragraph{Ethics Approval and Data Provenance.}
@@ -343,7 +422,7 @@ Original draft notes APC support only; formal research funding statement and com
 \paragraph{Author Contributions.}
 \textit{[Placeholder --- formal CRediT author contribution roles must be confirmed by Gurupriya M, Mummadi Hemanth Reddy, and Chebrolu Sai Kumar prior to submission.]}
 \paragraph{Data and Code Availability.}
-HAM10000 is publicly hosted at Harvard Dataverse (\url{https://doi.org/10.7910/DVN/DBW86T}) and the ISIC Archive (\url{https://api.isic-archive.com}). Corrected v2 source code, official zero-leakage lesion splits, Phase 2 GPU suite, Colab/Kaggle runner notebook, audit reports, registries, unit tests, and research prototype are maintained on branch \texttt{revision/audit-and-fix} of the project repository.
+HAM10000 is publicly hosted at Harvard Dataverse (\url{https://doi.org/10.7910/DVN/DBW86T}) and the ISIC Archive (\url{https://api.isic-archive.com}). Corrected v2 source code, official lesion-disjoint nested splits, Phase 2/3 GPU suite (43 runs), Colab/Kaggle runner notebook, preflight verification outputs, audit reports, registries, unit tests, and research prototype are maintained on branch \texttt{revision/audit-and-fix} (commit \texttt{cd3f6d3}) of the project repository.
 
 \bibliographystyle{plainnat}
 \bibliography{../bibliography/references}
