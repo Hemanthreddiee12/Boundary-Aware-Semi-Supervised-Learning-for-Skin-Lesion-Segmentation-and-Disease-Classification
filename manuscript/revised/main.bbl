@@ -1,0 +1,156 @@
+\begin{thebibliography}{20}
+\providecommand{\natexlab}[1]{#1}
+\providecommand{\url}[1]{\texttt{#1}}
+\expandafter\ifx\csname urlstyle\endcsname\relax
+  \providecommand{\doi}[1]{doi: #1}\else
+  \providecommand{\doi}{doi: \begingroup \urlstyle{rm}\Url}\fi
+
+\bibitem[Chen et~al.(2018)Chen, Zhu, Papandreou, Schroff, and
+  Adam]{chen2018deeplabv3plus}
+Liang-Chieh Chen, Yukun Zhu, George Papandreou, Florian Schroff, and Hartwig
+  Adam.
+\newblock Encoder-decoder with atrous separable convolution for semantic image
+  segmentation.
+\newblock In \emph{Proc. European Conf. Computer Vision (ECCV)}, pages
+  801--818, 2018.
+
+\bibitem[Chu et~al.(2021)Chu, Li, Vo, Summers, and
+  Sizikova]{chu2021weaklesionmtl}
+Tianyi Chu, Xin Li, Huy~V. Vo, Ronald~M. Summers, and Elena Sizikova.
+\newblock Improving weakly supervised lesion segmentation using multi-task
+  learning.
+\newblock In \emph{Proc. Medical Imaging with Deep Learning (MIDL)}, volume 143
+  of \emph{PMLR}, 2021.
+
+\bibitem[Codella et~al.(2019)Codella, Rotemberg, Tschandl, Celebi, Dusza,
+  Gutman, Helba, Kalloo, Liopyris, Marchetti, Kittler, and
+  Halpern]{codella2019isic2018}
+Noel Codella, Veronica Rotemberg, Philipp Tschandl, M.~Emre Celebi, Stephen
+  Dusza, David Gutman, Brian Helba, Aadi Kalloo, Konstantinos Liopyris, Michael
+  Marchetti, Harald Kittler, and Allan Halpern.
+\newblock Skin lesion analysis toward melanoma detection 2018: A challenge
+  hosted by the international skin imaging collaboration ({ISIC}), 2019.
+
+\bibitem[Huang et~al.(2026)Huang, Li, Guo, Mei, Han, Wang, and
+  Wang]{bfa2025patcog}
+Yigeng Huang, Suwen Li, Zheng Guo, Qiao Mei, Zhuo Han, Xiujuan Wang, and
+  Huanqin Wang.
+\newblock Boundary feature alignment for semi-supervised medical image
+  segmentation.
+\newblock \emph{Pattern Recognition}, 170:\penalty0 111946, 2026.
+\newblock \doi{10.1016/j.patcog.2025.111946}.
+
+\bibitem[Hwang and Yoon(1981)]{hwang1981topsis}
+Ching-Lai Hwang and Kwangsun Yoon.
+\newblock \emph{Multiple Attribute Decision Making: Methods and Applications}.
+\newblock Springer-Verlag, 1981.
+
+\bibitem[Lee(2013)]{lee2013pseudolabel}
+Dong-Hyun Lee.
+\newblock Pseudo-label: The simple and efficient semi-supervised learning
+  method for deep neural networks.
+\newblock In \emph{Proc. ICML Workshop on Challenges in Representation
+  Learning}, 2013.
+
+\bibitem[Li et~al.(2024)Li, Lian, Luo, and Li]{li2024cac}
+Lei Li, Sheng Lian, Zhiming Luo, and Shaozi Li.
+\newblock Contour-aware consistency for semi-supervised medical image
+  segmentation.
+\newblock \emph{Biomedical Signal Processing and Control}, 2024.
+
+\bibitem[Lin et~al.(2017)Lin, Doll{\'a}r, Girshick, He, Hariharan, and
+  Belongie]{lin2017fpn}
+Tsung-Yi Lin, Piotr Doll{\'a}r, Ross Girshick, Kaiming He, Bharath Hariharan,
+  and Serge Belongie.
+\newblock Feature pyramid networks for object detection.
+\newblock In \emph{Proc. IEEE Conf. Computer Vision and Pattern Recognition
+  (CVPR)}, pages 2117--2125, 2017.
+
+\bibitem[Lu et~al.(2023)Lu, Yin, Fu, and Yang]{lu2023upc}
+Liyun Lu, Mengxiao Yin, Liyao Fu, and Feng Yang.
+\newblock Uncertainty-aware pseudo-label and consistency for semi-supervised
+  medical image segmentation.
+\newblock \emph{Biomedical Signal Processing and Control}, 79:\penalty0 104203,
+  2023.
+\newblock \doi{10.1016/j.bspc.2022.104203}.
+
+\bibitem[Luo et~al.(2021)Luo, Chen, Song, and Wang]{luo2021dtc}
+Xiangde Luo, Jieneng Chen, Tao Song, and Guotai Wang.
+\newblock Semi-supervised medical image segmentation through dual-task
+  consistency.
+\newblock In \emph{Proc. AAAI Conf. Artificial Intelligence}, volume~35, pages
+  8801--8809, 2021.
+
+\bibitem[Oktay et~al.(2018)Oktay, Schlemper, Le~Folgoc, Lee, Heinrich, Misawa,
+  Mori, McDonagh, Hammerla, Kainz, Glocker, and
+  Rueckert]{oktay2018attentionunet}
+Ozan Oktay, Jo~Schlemper, Loic Le~Folgoc, Matthew Lee, Mattias Heinrich,
+  Kazunari Misawa, Kensaku Mori, Steven McDonagh, Nils~Y. Hammerla, Bernhard
+  Kainz, Ben Glocker, and Daniel Rueckert.
+\newblock Attention {U-Net}: Learning where to look for the pancreas.
+\newblock In \emph{Proc. Medical Imaging with Deep Learning (MIDL)}, 2018.
+
+\bibitem[Ouali et~al.(2020)Ouali, Hudelot, and Tami]{ouali2020cct}
+Yassine Ouali, C{\'e}line Hudelot, and Myriam Tami.
+\newblock Semi-supervised semantic segmentation with cross-consistency
+  training.
+\newblock In \emph{Proc. IEEE/CVF Conf. Computer Vision and Pattern Recognition
+  (CVPR)}, pages 12674--12684, 2020.
+
+\bibitem[Ronneberger et~al.(2015)Ronneberger, Fischer, and
+  Brox]{ronneberger2015unet}
+Olaf Ronneberger, Philipp Fischer, and Thomas Brox.
+\newblock {U-Net}: Convolutional networks for biomedical image segmentation.
+\newblock In \emph{Proc. Int. Conf. Medical Image Computing and
+  Computer-Assisted Intervention (MICCAI)}, pages 234--241, 2015.
+
+\bibitem[Sohn et~al.(2020)Sohn, Berthelot, Carlini, Zhang, Zhang, Raffel,
+  Cubuk, Kurakin, and Li]{sohn2020fixmatch}
+Kihyuk Sohn, David Berthelot, Nicholas Carlini, Zizhao Zhang, Han Zhang,
+  Colin~A. Raffel, Ekin~Dogus Cubuk, Alexey Kurakin, and Chun-Liang Li.
+\newblock {FixMatch}: Simplifying semi-supervised learning with consistency and
+  confidence.
+\newblock In \emph{Advances in Neural Information Processing Systems
+  (NeurIPS)}, 2020.
+
+\bibitem[Tarvainen and Valpola(2017)]{tarvainen2017meanteacher}
+Antti Tarvainen and Harri Valpola.
+\newblock Mean teachers are better role models: Weight-averaged consistency
+  targets improve semi-supervised deep learning results.
+\newblock In \emph{Advances in Neural Information Processing Systems
+  (NeurIPS)}, pages 1195--1204, 2017.
+
+\bibitem[Tschandl et~al.(2018)Tschandl, Rosendahl, and
+  Kittler]{tschandl2018ham10000}
+Philipp Tschandl, Cliff Rosendahl, and Harald Kittler.
+\newblock The {HAM10000} dataset, a large collection of multi-source
+  dermatoscopic images of common pigmented skin lesions.
+\newblock \emph{Scientific Data}, 5:\penalty0 180161, 2018.
+\newblock \doi{10.1038/sdata.2018.161}.
+
+\bibitem[van Engelen and Hoos(2020)]{vanengelen2020survey}
+Jesper~E. van Engelen and Holger~H. Hoos.
+\newblock A survey on semi-supervised learning.
+\newblock \emph{Machine Learning}, 109\penalty0 (2):\penalty0 373--440, 2020.
+
+\bibitem[Wang et~al.(2026)Wang, Zhang, and Li]{wang2026segman}
+Jiayue Wang, Tianlu Zhang, and Ping Li.
+\newblock {SegMan}-based dual-prior network with boundary-augmented hybrid
+  attention for robust skin lesion segmentation.
+\newblock \emph{PLoS One}, 21\penalty0 (3):\penalty0 e0344622, 2026.
+\newblock \doi{10.1371/journal.pone.0344622}.
+
+\bibitem[Xie et~al.(2020)Xie, Zhang, Xia, and Shen]{xie2020mbdcnn}
+Yutong Xie, Jianpeng Zhang, Yong Xia, and Chunhua Shen.
+\newblock A mutual bootstrapping model for automated skin lesion segmentation
+  and classification.
+\newblock \emph{IEEE Transactions on Medical Imaging}, 39\penalty0
+  (7):\penalty0 2482--2493, 2020.
+
+\bibitem[Yu et~al.(2019)Yu, Wang, Li, Fu, and Heng]{yu2019uamt}
+Lequan Yu, Shujun Wang, Xiaomeng Li, Chi-Wing Fu, and Pheng-Ann Heng.
+\newblock Uncertainty-aware self-ensembling model for semi-supervised {3D} left
+  atrium segmentation.
+\newblock In \emph{Proc. MICCAI}, pages 605--613, 2019.
+
+\end{thebibliography}

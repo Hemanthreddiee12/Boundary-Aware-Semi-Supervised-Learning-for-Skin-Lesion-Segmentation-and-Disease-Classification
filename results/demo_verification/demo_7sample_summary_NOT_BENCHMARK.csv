@@ -1,0 +1,10 @@
+model,dice,iou,precision,recall,specificity,bf1_1px,bf1_2px,bf1_3px,bf1_5px,hd95_px,assd_px,area_ratio,rel_signed_area_err,signed_bdisp_px,n_samples,note
+UNet_10pct_100ep,0.844,0.7481,0.7721,0.9729,0.879,0.1689,0.2629,0.3815,0.5796,17.3053,8.1428,1.3708,0.3708,7.4064,7,DEMO SMOKE-TEST ONLY (7 images; includes train/val/test samples) - NOT a benchmark
+AttentionUNet_10pct_100ep,0.8322,0.7277,0.7494,0.9751,0.8779,0.145,0.2231,0.3194,0.51,17.5882,8.6105,1.3947,0.3947,8.1073,7,DEMO SMOKE-TEST ONLY (7 images; includes train/val/test samples) - NOT a benchmark
+DeepLabV3Plus_10pct_100ep,0.8617,0.7682,0.7963,0.9677,0.9139,0.1676,0.2761,0.3934,0.5981,15.6825,6.7597,1.2822,0.2822,5.8419,7,DEMO SMOKE-TEST ONLY (7 images; includes train/val/test samples) - NOT a benchmark
+FPN_10pct_100ep,0.8469,0.746,0.7919,0.9463,0.9056,0.1585,0.2706,0.3873,0.5606,17.396,7.8029,1.2692,0.2692,6.137,7,DEMO SMOKE-TEST ONLY (7 images; includes train/val/test samples) - NOT a benchmark
+PseudoLabel_10pct,0.8788,0.794,0.8174,0.9733,0.9189,0.2393,0.3473,0.4671,0.6985,13.1945,5.8006,1.2434,0.2434,4.9129,7,DEMO SMOKE-TEST ONLY (7 images; includes train/val/test samples) - NOT a benchmark
+MeanTeacher_10pct,0.8695,0.7805,0.8017,0.9759,0.9094,0.1899,0.2801,0.3923,0.6031,12.7571,6.667,1.2822,0.2822,5.6668,7,DEMO SMOKE-TEST ONLY (7 images; includes train/val/test samples) - NOT a benchmark
+FixMatch_10pct,0.8789,0.7947,0.8232,0.9678,0.9208,0.2222,0.342,0.4569,0.6404,13.5373,6.3011,1.236,0.236,5.1338,7,DEMO SMOKE-TEST ONLY (7 images; includes train/val/test samples) - NOT a benchmark
+Proposed_MT_BA_SSL_10pct,0.8528,0.7574,0.7847,0.9681,0.9063,0.2317,0.3471,0.4674,0.6339,17.7548,7.3963,1.3172,0.3172,7.1448,7,DEMO SMOKE-TEST ONLY (7 images; includes train/val/test samples) - NOT a benchmark
+UNet_100pct_100ep,0.9282,0.8689,0.8978,0.9676,0.9626,0.344,0.5067,0.6346,0.7698,7.7365,3.3256,1.0897,0.0897,1.7921,7,DEMO SMOKE-TEST ONLY (7 images; includes train/val/test samples) - NOT a benchmark

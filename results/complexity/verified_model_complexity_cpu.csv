@@ -1,0 +1,8 @@
+params,params_M,buffers,macs_G,flops_G,fp32_size_MB,cpu_latency_mean_ms,cpu_latency_std_ms,cpu_latency_median_ms,cpu_fps_mean,input_shape,device,n_warmup,n_runs,model
+1965896,1.9659,2962,1.97,3.94,7.499,72.67,28.83,66.08,13.76,"[1, 3, 192, 192]","CPU (4 threads, PyTorch 2.16.0+cpu)",5,30,"UNet [16,32,64,128] (actual baseline)"
+1836428,1.8364,3462,1.7441,3.4881,7.005,56.63,8.75,58.1,17.66,"[1, 3, 192, 192]","CPU (4 threads, PyTorch 2.16.0+cpu)",5,30,"AttentionUNet [16,32,64,128] (actual baseline)"
+1152200,1.1522,3187,11.7812,23.5623,4.395,199.39,40.5,190.31,5.02,"[1, 3, 192, 192]","CPU (4 threads, PyTorch 2.16.0+cpu)",5,30,"DeepLabV3Plus [16,32,64,128] (actual baseline)"
+791096,0.7911,2258,10.9607,21.9214,3.018,218.16,99.39,191.89,4.58,"[1, 3, 192, 192]","CPU (4 threads, PyTorch 2.16.0+cpu)",5,30,"FPN [16,32,64,128] (actual baseline)"
+1998152,1.9982,3219,1.97,3.9401,7.622,51.43,13.98,50.07,19.44,"[1, 3, 192, 192]","CPU (4 threads, PyTorch 2.16.0+cpu)",5,30,"MultiTaskUNet [16,32,64,128] (matched capacity)"
+7853192,7.8532,5906,7.847,15.694,29.958,100.96,18.59,94.14,9.9,"[1, 3, 192, 192]","CPU (4 threads, PyTorch 2.16.0+cpu)",5,30,"UNet [32,64,128,256] (wide baseline ref)"
+7916424,7.9164,6163,7.8471,15.6942,30.199,99.79,24.84,89.62,10.02,"[1, 3, 192, 192]","CPU (4 threads, PyTorch 2.16.0+cpu)",5,30,"MultiTaskUNet [32,64,128,256] (actual proposed)"

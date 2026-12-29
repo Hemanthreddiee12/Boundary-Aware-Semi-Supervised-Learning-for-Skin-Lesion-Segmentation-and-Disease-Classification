@@ -1,0 +1,48 @@
+{
+  "criteria": [
+    "Val Dice",
+    "Val IoU",
+    "Boundary F1",
+    "Val Precision",
+    "Params (M)",
+    "GFLOPs",
+    "Sec_per_Epoch"
+  ],
+  "is_benefit": [
+    true,
+    true,
+    true,
+    true,
+    false,
+    false,
+    false
+  ],
+  "shannon_entropy": [
+    0.78405,
+    0.77756,
+    0.61429,
+    0.75446,
+    0.62422,
+    0.60055,
+    0.76855
+  ],
+  "divergence": [
+    0.21595,
+    0.22244,
+    0.38571,
+    0.24554,
+    0.37578,
+    0.39945,
+    0.23145
+  ],
+  "weights": {
+    "Val Dice": 0.104,
+    "Val IoU": 0.10713,
+    "Boundary F1": 0.18577,
+    "Val Precision": 0.11826,
+    "Params (M)": 0.18099,
+    "GFLOPs": 0.19238,
+    "Sec_per_Epoch": 0.11147
+  },
+  "note": "Original notebook 04 did NOT compute Shannon-entropy TOPSIS; it used hardcoded min-max weights (Dice 0.35, BF1 0.25, Speed 0.20, Compactness 0.10, BestEpoch 0.10). Manuscript Table 6 values (0.9705, 0.8142, 0.3820, 0.2915) do not match either calculation."
+}

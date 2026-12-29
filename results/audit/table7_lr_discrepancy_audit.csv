@@ -1,0 +1,10 @@
+model,table7_best_epoch,table7_reported_lr_1e4,cosine_T75_at_t_1e4,cosine_T75_at_tm1_1e4,abs_diff_1e4,ratio_reported_to_actual
+Standard U-Net,58,2.45,1.22,1.36,1.23,2.0
+Attention U-Net,62,1.62,0.73,0.84,0.89,2.21
+DeepLabV3+,54,3.32,1.82,1.99,1.5,1.82
+FPN,51,4.05,2.33,2.51,1.72,1.74
+Pseudo-Labeling,44,5.82,3.66,3.86,2.16,1.59
+Mean Teacher,45,5.56,3.46,3.66,2.1,1.61
+FixMatch-Seg,48,4.78,2.88,3.07,1.9,1.66
+Proposed MT-BA-SSL,66,1.02,0.36,0.44,0.66,2.83
+Supervised Ceiling,68,0.78,0.22,0.29,0.56,3.49

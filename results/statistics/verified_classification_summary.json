@@ -1,0 +1,29 @@
+{
+  "n_test": 1503,
+  "correct_predictions": 1122,
+  "overall_accuracy": 0.746507,
+  "accuracy_95ci_wilson": [
+    0.7239,
+    0.7679
+  ],
+  "majority_class_nv_baseline_acc": 0.669328,
+  "delta_acc_over_majority_pp": 7.72,
+  "balanced_accuracy_macro_recall": 0.3728,
+  "macro_precision": 0.4026,
+  "macro_specificity": 0.9251,
+  "macro_f1": 0.383,
+  "weighted_precision": 0.7106,
+  "weighted_recall": 0.7465,
+  "weighted_f1": 0.7241,
+  "macro_roc_auc": 0.8807,
+  "weighted_roc_auc": 0.8957,
+  "melanoma_total": 167,
+  "melanoma_tp": 64,
+  "melanoma_misses_actual": 103,
+  "melanoma_miss_rate_pct": 61.68,
+  "melanoma_misclassified_as_nv": 84,
+  "melanoma_misclassified_as_nv_pct": 50.3,
+  "bug_note_phase8_clinical_failure_cases_json": "test_evaluation.py:393 checked pred_cls != 0 (AKIEC) instead of pred_cls != 4 (MEL), erroneously reporting 161 misses instead of 103.",
+  "all_consistency_checks_passed": true,
+  "note_missing_predictions_file": "No per-sample logits/probabilities CSV or NPZ exists in the repository; PR-AUC, ECE, Brier score, and reliability diagrams cannot be recomputed without re-running inference on the full 1,503 test images."
+}

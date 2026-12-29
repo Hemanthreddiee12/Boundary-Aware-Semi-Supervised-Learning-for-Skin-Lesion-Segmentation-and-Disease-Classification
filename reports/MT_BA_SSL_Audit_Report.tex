@@ -1,0 +1,199 @@
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[margin=1.8cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\setlength{\emergencystretch}{2em}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.35em}
+\setlist{nosep,leftmargin=1.4em}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!55!black,
+  urlcolor=blue!55!black
+}
+
+\title{\textbf{MT-BA-SSL Reproducibility Audit, Remediation, and Peer-Review Report}}
+\author{\small Audit Branch: \texttt{revision/audit-and-fix} \quad|\quad Dataset: HAM10000\\ \small Status: Major Revision (Phase 2 GPU Suite Ready)}
+\date{December 29, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent This standalone report consolidates the complete reproducibility audit, code remediations, result reconciliations, manuscript changes, and independent peer-review assessment for \emph{Multi-Task Boundary-Aware Semi-Supervised Learning for Skin Lesion Segmentation and Diagnostic Disease Classification (MT-BA-SSL)}. All originals remain preserved on branch \texttt{main} and under \texttt{manuscript/original/}. Because only 7 demo image--mask pairs and no NVIDIA GPU were available in the audit environment, no full-dataset retraining was executed; every verified historical record is strictly separated from invalidated/withdrawn claims and newly verified CPU computations. The revised 13-page working journal manuscript compiles cleanly at \texttt{manuscript/revised/main.pdf} with 0 LaTeX errors, 0 BibTeX warnings, and 0 Overfull \texttt{\textbackslash hbox} warnings.
+\end{abstract}
+
+\section{Executive Audit Verdict}
+\begin{itemize}
+  \item \textbf{Simulated Editorial Recommendation:} \textbf{Major Revision} (do \emph{not} submit until full-dataset GPU re-execution under the corrected v2 pipeline is completed).
+  \item \textbf{Environment:} 4 vCPU, 15 GiB RAM, 83 GB free disk, \textbf{no GPU}; Python 3.12.16, PyTorch 2.16.0+cpu.
+  \item \textbf{Local Data Availability:} Only \textbf{7 demo pairs} (\texttt{ISIC\_0024306, 24310, 24312, 24318, 24329, 24331, 24370}) exist locally. The remaining \textbf{10,008 raw images/masks} and \texttt{HAM10000\_metadata.csv} (\texttt{lesion\_id}) are absent.
+  \item \textbf{Original Backup:} No original \texttt{.tex}/\texttt{.bib} existed in git history. The original 20-page IEEE Access PDF was recovered from \texttt{916c4ca\^{}:FDM\_JOURNAL.pdf} and saved to \texttt{manuscript/original/FDM\_JOURNAL\_original.pdf}.
+  \item \textbf{Automated Regression Tests:} \texttt{tests/test\_audit\_fixes.py} passes \textbf{9/9 unit and consistency tests} on CPU.
+  \item \textbf{Deliverables Completed:} All \textbf{22/22} required deliverables exist and are verified on branch \texttt{revision/audit-and-fix}.
+\end{itemize}
+
+\section{Critical Code \& Prototype Changes}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}lll@{}}
+\toprule
+File(s) & Key Changes Made & Impact / Verification \\
+\midrule
+\texttt{semiSeg/src/losses.py} & Added \texttt{from\_logits=True} to \texttt{DiceLoss}; added \texttt{WeightedSoftDiceLoss}. & Eliminates double-sigmoid on probability inputs. \\
+\texttt{semiSeg/src/proposed\_losses.py} & Fixed double-sigmoid (\texttt{from\_logits=False}); added morph./Laplacian operators, & Perfect logits Dice dropped \textbf{0.3447 $\to$ 0.000012}; proved \\
+ & weighting dispatcher, \texttt{cls\_class\_weights}; documented floor behavior. & $\exp(-1.5)=0.2231>0.20$ (clamp inactive at $\gamma=1.5$). \\
+\texttt{semiSeg/src/ssl.py} & Fixed FixMatch double-sigmoid; sample-weighted \texttt{validate\_epoch}. & Corrects masked soft Dice and uneven-batch averaging. \\
+\texttt{semiSeg/src/proposed\_ssl.py} & Rewrote \texttt{ProposedSSLTrainer} (v2): detached EMA teacher ($\alpha=0.99$), & Replaces legacy v1 (no EMA, double-sigmoid bug, \\
+ & separate boundary ramp-up, warm-up, weighting/operator options. & full boundary weight at epoch 1). \\
+\texttt{semiSeg/src/metrics.py} & Added \texttt{compute\_detailed\_segmentation\_metrics\_np} (HD95, ASSD, RAE, & Adds surface/displacement metrics; fixes $-1.0$ px \\
+ & BF1 at 1/2/3/5 px, area ratio, signed boundary disp., empty-mask handling). & offset so identical masks yield $0.0$ px. \\
+\texttt{semiSeg/src/test\_evaluation.py} & Fixed Windows \texttt{ROOT\_DIR}, CUDA guard, \texttt{mel\_idx} (\texttt{0}$\to$\texttt{4}). & Previously melanoma misses counted \texttt{AKIEC} (0), not \texttt{MEL} (4). \\
+\texttt{semiSeg/src/prepare\_lesion\_splits.py} & New 20-fold \texttt{StratifiedGroupKFold(groups=lesion\_id)} splitter. & Enforces lesion grouping \& strictly nested 5--50\% subsets. \\
+\texttt{generate\_paper\_figures.py} & Removed fabricated \texttt{np.linspace(0.7495, 0.920457)} curve. & Plots raw logged JSON history with artifact warning. \\
+\texttt{plot\_phase7\_ablations.py} & Replaced hardcoded \texttt{[79.60, 100.00]} retention values. & Reads directly from \texttt{phase7\_pseudolabel\_fidelity.json}. \\
+\texttt{train\_proposed.py}, \texttt{train\_ablations.py} & Fixed hardcoded Windows \texttt{ROOT\_DIR} and stray \texttt{\textbackslash D}. & Portable Linux/cloud execution. \\
+\texttt{app.py}, \texttt{semiSeg/app.py} & Removed biopsy/SLNB/margin/follow-up advice, ICD-10 text, & Safe non-clinical research prototype with pixel-only \\
+ & uncalibrated \texttt{px\_to\_mm=0.033}, \texttt{$\ge$6\,mm Alert}, fake vignettes. & morphometrics \& uncalibrated softmax disclaimer. \\
+\texttt{tests/test\_audit\_fixes.py} & Added 9 unit and consistency tests. & \textbf{9/9 PASSED} on CPU. \\
+\bottomrule
+\end{tabular}%
+}
+
+\section{Key Result Changes: Original Draft vs.\ Verified / Recomputed}
+
+\subsection*{3.1 Validation vs.\ Test Segmentation (Separated Duplicated Tables)}
+Original PDF Tables 4/5/7 copied test metrics from \texttt{phase8\_test\_set\_benchmark.csv} into validation tables and reported an unsupported MT-BA-SSL validation score (\texttt{0.9278/0.7915} at Epoch 66 of a 50-epoch run).
+
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Model (Params, Epochs) & Best Ep. & Orig.\ PDF ``Val'' & \textbf{Actual Val} ($n{=}1{,}502$) & \textbf{Actual Test} ($n{=}1{,}503$) & Caveat \\
+\midrule
+UNet 10\% (1.97M, $T{=}100$) & 80 & 0.9266 / 0.7813 & \textbf{0.9232 / 0.7685} & 0.9266 / 0.7813 & Legacy image-level split \\
+AttentionUNet 10\% (1.84M, $T{=}100$) & 88 & --- & \textbf{0.9209 / 0.7615} & 0.9248 / 0.7755 & Legacy image-level split \\
+DeepLabV3+ 10\% (1.15M, $T{=}100$) & 76 & --- & \textbf{0.9211 / 0.7538} & 0.9238 / 0.7653 & Legacy image-level split \\
+FPN 10\% (0.79M, $T{=}100$) & 74 & --- & \textbf{0.9151 / 0.7520} & 0.9177 / 0.7658 & Legacy image-level split \\
+Pseudo-Labeling 10\% (1.97M, $T{=}50$) & 44 & 0.9260 / 0.7770 & \textbf{0.9218 / 0.7630} & 0.9260 / 0.7770 & Legacy image-level split \\
+Mean Teacher 10\% (1.97M, $T{=}50$) & 45 & 0.9272 / 0.7807 & \textbf{0.9223 / 0.7640} & 0.9272 / 0.7807 & Legacy image-level split \\
+FixMatch-Seg 10\% (1.97M, $T{=}50$) & 48 & 0.9259 / 0.7809 & \textbf{0.9215 / 0.7643} & 0.9259 / 0.7809 & Double-sigmoid bug \\
+MT-BA-SSL v1 10\% (7.92M, $T{=}50$) & 50 & \textbf{0.9278 / 0.7915 (Ep.\,66)} & \textbf{0.9205 / 0.7734} & 0.9274 / 0.7908 & \textbf{4.03$\times$ params}, lr=$3\text{e-}4$, no EMA \\
+UNet 100\% Ceiling (1.97M, $T{=}100$) & 85 & 0.9435 / 0.8262 & \textbf{0.9402 / 0.8144} & 0.9435 / 0.8262 & Legacy image-level split \\
+\bottomrule
+\end{tabular}%
+}
+
+\subsection*{3.2 Complexity, Capacity Mismatch \& TOPSIS Ranking}
+\begin{itemize}
+  \item \textbf{4.03$\times$ capacity mismatch:} Legacy baselines used \texttt{UNet[16,32,64,128]} (\textbf{1,965,896 params}, 3.940 GFLOPs, 7.50 MB, CPU $74.85\pm29.50$ ms), whereas legacy MT-BA-SSL v1 used \texttt{MultiTaskUNet[32,64,128,256]} (\textbf{7,916,424 params}, 15.694 GFLOPs, 30.20 MB, CPU $147.00\pm58.62$ ms). Matched-capacity v2 (\texttt{[16,32,64,128]}) has \textbf{1,998,152 params} (+32,256 = +1.64\%), 3.940 GFLOPs, 7.62 MB.
+  \item \textbf{Unsupported latencies removed:} RTX 4070, Apple M2, i7-13700H, and Raspberry Pi 4 benchmarks lacked scripts/logs.
+  \item \textbf{TOPSIS rank reversed:} True Shannon-entropy TOPSIS ranks \textbf{AttentionUNet \#1 (0.6963)}, UNet \#2 (0.6684), DeepLabV3+ \#3 (0.3453), FPN \#4 (0.3426), vs.\ NB04 manual sum (UNet 0.8571 vs.\ 0.6032) and original PDF Table 6 (0.9705, 0.8142, 0.3820, 0.2915).
+\end{itemize}
+
+\subsection*{3.3 Authoritative Classification Metrics (\texttt{phase8\_\allowbreak test\_\allowbreak multitask\_\allowbreak disease\_\allowbreak metrics.json}, $n=1{,}503$)}
+Original Table 10 implied \texttt{72.26\%} accuracy with wrong supports (\texttt{DF=18, VASC=21}). Recomputed exact values: \textbf{Accuracy = 74.65\%} ($1{,}122/1{,}503$; 95\% Wilson CI: 72.39\%--76.79\%; +7.72 pp vs.\ NV majority 66.93\%), \textbf{Balanced Acc.\ = 37.28\%}, \textbf{Macro F1 = 0.3830}, \textbf{Weighted F1 = 0.7241}, \textbf{Macro OvR AUC = 0.8807}.
+
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+Class & Support & Predicted & TP & Precision & Recall (95\% Wilson CI) & Specificity & F1 / AUC \\
+\midrule
+AKIEC & 49 & 57 & 22 & 0.3860 & 0.4490 (0.319--0.587) & 0.9759 & 0.4151 / 0.9531 \\
+BCC & 77 & 59 & 34 & 0.5763 & 0.4416 (0.336--0.553) & 0.9825 & 0.5000 / 0.9519 \\
+BKL & 165 & 114 & 67 & 0.5877 & 0.4061 (0.334--0.482) & 0.9649 & 0.4803 / 0.8673 \\
+\textbf{DF} & \textbf{17} & \textbf{0} & \textbf{0} & 0.0000 & \textbf{0.0000 (0.000--0.184)} & 1.0000 & 0.0000 / 0.7948 \\
+MEL & 167 & 146 & 64 & 0.4384 & 0.3832 (0.313--0.459) & 0.9386 & 0.4089 / 0.8482 \\
+NV & 1,006 & 1,127 & 935 & 0.8296 & 0.9294 (0.912--0.944) & 0.6137 & 0.8767 / 0.9039 \\
+\textbf{VASC} & \textbf{22} & \textbf{0} & \textbf{0} & 0.0000 & \textbf{0.0000 (0.000--0.149)} & 1.0000 & 0.0000 / 0.8457 \\
+\bottomrule
+\end{tabular}%
+}
+
+\begin{itemize}
+  \item Melanoma misses: \textbf{103/167} (61.7\%), with \textbf{84} predicted as NV (50.3\%).
+  \item Removed: invented seg-only \texttt{Disease Macro-F1} rows (Orig.\ Table 9) and unverified post-hoc $\tau_{\mathrm{mel}}=0.15$ (83.83\% sensitivity).
+\end{itemize}
+
+\subsection*{3.4 Withdrawn / Corrected Claims \& 7-Sample Demo Diagnostics}
+\begin{itemize}
+  \item \textbf{Withdrawn Phase 7 ablations:} \texttt{0.919842, 0.921124, 0.918935, 71.90\%, 71.45\%} were hardcoded in Notebook 07 Cell 20; 2 checkpoints do not exist, and \texttt{ablation\_10pct\_no\_boundary} ran only 1 epoch (\texttt{0.749526}).
+  \item \textbf{Withdrawn statistics \& LR table:} Wilcoxon $p<0.01$ lacked raw paired predictions/scripts; Table 7 cosine LRs were $1.5\times$--$2.8\times$ off vs.\ $T_{\max}=75$.
+  \item \textbf{Exploratory 7-sample demo diagnostic (NOT benchmark):} At $\tau=0.90, w=2$ px, FixMatch excluded \textbf{27.44\%} boundary vs.\ \textbf{7.69\%} non-boundary (boundary acc.\ 64.92\% all / 68.51\% kept vs.\ 94.34\% non-boundary); all 10\% models had \texttt{area\_ratio = 1.24--1.39} ($+4.9$ to $+8.1$ px), so inward shrinkage is \emph{not} supported on these 7 samples.
+  \item \textbf{Ethics corrected:} University of Queensland protocol changed from \texttt{2009001579} to verified \textbf{2017001223} (Vienna \texttt{1804/2017}; Tschandl et al., 2018 / PMC6091241).
+  \item \textbf{Augmentations corrected:} Code uses \emph{shared} flips and $\pm15^\circ$ rotation + photometric-only \texttt{ColorJitter}/blur/noise (IoU = 1.0000), not $\pm45^\circ$/elastic warp/Cutout/AutoContrast/sharpness.
+\end{itemize}
+
+\section{Master Component Status Table}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}lllll@{}}
+\toprule
+Research Component & Original Status & Key Issue Identified & Corrective Action & Final Status \\
+\midrule
+Original manuscript backup & DELETED & \texttt{FDM\_JOURNAL.pdf} deleted in \texttt{916c4ca} & Recovered to \texttt{manuscript/original/} & VERIFIED \\
+Dataset metadata \& masks & EXISTS\_UNVERIFIED & 2 full-frame masks; 10,008 files missing & Verified CSV counts \& 7 demo pairs & PARTIALLY\_COMPLETE \\
+Data splitting \& leakage & INCORRECT & Image-level split; non-nested 50\%; test exposed & Built \texttt{prepare\_lesion\_splits.py} & PARTIALLY\_COMPLETE \\
+Augmentation alignment & EXISTS\_UNVERIFIED & False $\pm45^\circ$/elastic/Cutout claims & Verified shared geom.\ code (IoU=1.0) & VERIFIED \\
+Dice loss \& EMA trainer & INCORRECT & Double-sigmoid bug; no EMA teacher & Rewrote v2 trainer \& loss functions & VERIFIED (code) \\
+Entropy \& Sobel math & INCORRECT (docs) & Inactive clamp; \texttt{sqrt(1e-7)} floor & Documented \& added unit tests & VERIFIED \\
+Model complexity \& latency & INCORRECT & 4.03$\times$ mismatch; unsupported HW claims & Hook-verified params/FLOPs/CPU ms & VERIFIED \\
+TOPSIS backbone ranking & INCORRECT & Table 6 mismatched calculations & Recomputed entropy-TOPSIS & VERIFIED \\
+Val vs.\ test tables & INCORRECT & Test copied into Val; Ep.\,66 fabrication & Separated real CSV records & VERIFIED (legacy) \\
+Phase 7 ablations \& curve & INCORRECT & Hardcoded values; \texttt{np.linspace} curve & Withdrawn; plots read JSON/logs & INVALIDATED (rerun) \\
+Classification \& mel.\ eval & INCORRECT & Garbled Table 10; \texttt{mel\_idx=0} bug & Recomputed CM; fixed \texttt{mel\_idx=4} & VERIFIED (CM only) \\
+Detailed seg.\ metrics & PARTIALLY\_COMPLETE & Missing HD95/ASSD/RAE/bdisp & Implemented \& tested in \texttt{metrics.py} & VERIFIED (code) \\
+Edge conservatism analysis & EXISTS\_UNVERIFIED & Unverified 20.40\% \& shrinkage claims & 7-sample smoke test (non-benchmark) & PARTIALLY\_COMPLETE \\
+Statistical tests ($p<0.01$) & MISSING & No per-sample predictions/scripts & Withdrew claim; specified plan & NOT\_FEASIBLE (local) \\
+Modern SSL \& external val. & MISSING & No UA-MT/UPC/CAC/BFA, multi-seed, PH2 & Lit.\ matrix \& 14--21 GPU-hr plan & NOT\_FEASIBLE (local) \\
+CAD Streamlit prototype & INCORRECT & Unsafe clinical advice \& mm alerts & Safe research prototype + disclaimer & VERIFIED \\
+Ethics declaration & INCORRECT & Wrong UQ protocol \texttt{2009001579} & Corrected to \textbf{2017001223} & VERIFIED \\
+Revised journal manuscript & INCORRECT & IEEE Access format, inconsistent claims & 12-page PDF (0 errors, 0 overfulls) & VERIFIED (draft) \\
+\bottomrule
+\end{tabular}%
+}
+
+\section{Phase 2 Engineering Completed \& Remaining GPU Steps}
+\begin{itemize}
+  \item \textbf{Exact legacy leakage verified (official ISIC 2018 \texttt{lesion\_id}):} \textbf{516} train$\cap$val lesions (538/1,502 = 35.82\%), \textbf{522} train$\cap$test lesions (550/1,503 = 36.59\%), \textbf{141} val$\cap$test lesions, and \textbf{635/1,503 (42.25\%)} legacy test images sharing a lesion with train/val.
+  \item \textbf{Zero-leakage splits generated:} Excluded 2 degenerate full-frame masks (\texttt{ISIC\_0026042}, \texttt{ISIC\_0029819}); generated strictly nested \texttt{data/splits/*.csv} on \textbf{10,013 clean images / 7,468 lesions} (train 7,006, val 1,504, test 1,503; 0 overlap).
+  \item \textbf{External zero-overlap verified:} \texttt{ISBI 2016 Test} (379) \& \texttt{ISIC 2018 Task 1 Test} (1,000) have \textbf{0} image-ID overlap with HAM10000.
+  \item \textbf{Verified bibliography:} Crossref/PubMed author lists completed for \texttt{bfa2025patcog}, \texttt{lu2023upc}, and \texttt{wang2026segman} (\textbf{0 BibTeX warnings}).
+  \item \textbf{Phase 2 GPU Suite \& Notebook smoke-tested (CPU 6/6 PASSED):} \texttt{modern\_ssl.py} (UA-MT, UPC), \texttt{run\_phase2\_suite.py}, \texttt{evaluate\_phase2\_all.py}, \texttt{external\_eval.py}, and \texttt{notebooks/\allowbreak MT\_\allowbreak BA\_\allowbreak SSL\_\allowbreak Phase2\_\allowbreak GPU\_\allowbreak Runner.ipynb} (auto-resume Colab/Kaggle).
+\end{itemize}
+\textbf{Remaining GPU execution:} Open \texttt{notebooks/\allowbreak MT\_\allowbreak BA\_\allowbreak SSL\_\allowbreak Phase2\_\allowbreak GPU\_\allowbreak Runner.ipynb} on Colab/Kaggle GPU, supply \texttt{HAM10000\_\allowbreak segmentations\_\allowbreak lesion\_\allowbreak tschandl.zip} (Kaggle/Dataverse), run Stages 6--10, integrate exported \texttt{tables\_v2/FINAL\_*.csv} into \texttt{main.tex}, confirm CRediT/funding/COI, and port to the chosen Springer journal's \texttt{sn-jnl.cls}.
+
+\section{Complete Deliverables Checklist (22/22 Present on Disk)}
+{\small\sloppy
+\texttt{PROJECT\_\allowbreak AUDIT\_\allowbreak REPORT.md} $\cdot$
+\texttt{EXPERIMENT\_\allowbreak EXECUTION\_\allowbreak PLAN.md} $\cdot$
+\texttt{EXPERIMENT\_\allowbreak REGISTRY.csv/.json} (26) $\cdot$
+\texttt{DATASET\_\allowbreak AND\_\allowbreak LEAKAGE\_\allowbreak AUDIT.md} $\cdot$
+\texttt{METHODOLOGY\_\allowbreak VERIFICATION\_\allowbreak REPORT.md} $\cdot$
+\texttt{MASTER\_\allowbreak EXPERIMENT\_\allowbreak RESULTS.csv/.json} (27) $\cdot$
+\texttt{STATISTICAL\_\allowbreak ANALYSIS\_\allowbreak REPORT.md} $\cdot$
+\texttt{LITERATURE\_\allowbreak REVIEW\_\allowbreak AND\_\allowbreak NOVELTY\_\allowbreak REPORT.md} $\cdot$
+\texttt{CLAIM\_\allowbreak TO\_\allowbreak EVIDENCE\_\allowbreak MATRIX.csv} (12) $\cdot$
+8 PDF+PNG figures \& 5 \texttt{FINAL\_*.csv} tables $\cdot$
+Updated \texttt{semiSeg/src/*} \& \texttt{tests/test\_audit\_fixes.py} $\cdot$
+\texttt{REPRODUCIBILITY.md} $\cdot$
+Updated \texttt{app.py} / \texttt{semiSeg/app.py} $\cdot$
+\texttt{manuscript/revised/main.tex} $\cdot$
+\texttt{manuscript/bibliography/references.bib} $\cdot$
+\texttt{manuscript/revised/main.pdf} $\cdot$
+\texttt{manuscript/supplementary/supplementary.md} $\cdot$
+\texttt{FINAL\_\allowbreak PEER\_\allowbreak REVIEW\_\allowbreak REPORT.md} $\cdot$
+\texttt{FINAL\_\allowbreak PROJECT\_\allowbreak SUMMARY.md} $\cdot$
+\texttt{MANUSCRIPT\_\allowbreak CHANGELOG.md} $\cdot$
+\texttt{notebooks/MT\_\allowbreak BA\_\allowbreak SSL\_\allowbreak Phase2\_\allowbreak GPU\_\allowbreak Runner.ipynb}.\par}
+
+\end{document}

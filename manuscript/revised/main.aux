@@ -1,0 +1,115 @@
+\relax 
+\providecommand\hyper@newdestlabel[2]{}
+\providecommand\HyField@AuxAddToFields[1]{}
+\providecommand\HyField@AuxAddToCoFields[2]{}
+\citation{tschandl2018ham10000,codella2019isic2018}
+\citation{vanengelen2020survey}
+\@writefile{toc}{\contentsline {section}{\numberline {1}Introduction}{1}{section.1}\protected@file@percent }
+\citation{lee2013pseudolabel}
+\citation{tarvainen2017meanteacher}
+\citation{sohn2020fixmatch}
+\citation{ronneberger2015unet}
+\citation{oktay2018attentionunet}
+\citation{chen2018deeplabv3plus}
+\citation{lin2017fpn}
+\citation{tschandl2018ham10000}
+\citation{xie2020mbdcnn}
+\citation{chu2021weaklesionmtl}
+\citation{lee2013pseudolabel}
+\citation{tarvainen2017meanteacher}
+\citation{sohn2020fixmatch}
+\citation{ouali2020cct}
+\citation{yu2019uamt}
+\citation{luo2021dtc}
+\citation{lu2023upc}
+\citation{li2024cac}
+\citation{bfa2025patcog}
+\citation{wang2026segman}
+\@writefile{toc}{\contentsline {paragraph}{Verified Contributions (Audit-Refined).}{2}{section*.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {2}Related Work}{2}{section.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Dermoscopic Segmentation and Classification.}{2}{section*.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Semi-Supervised and Boundary/Uncertainty-Aware Medical Segmentation.}{2}{section*.3}\protected@file@percent }
+\citation{yu2019uamt}
+\citation{xie2020mbdcnn}
+\citation{ouali2020cct}
+\citation{luo2021dtc}
+\citation{chu2021weaklesionmtl}
+\citation{lu2023upc}
+\citation{li2024cac}
+\citation{bfa2025patcog}
+\citation{tschandl2018ham10000}
+\@writefile{lot}{\contentsline {table}{\numberline {1}{\ignorespaces Structured positioning matrix comparing representative prior work and MT-BA-SSL.}}{3}{table.caption.4}\protected@file@percent }
+\providecommand*\caption@xref[2]{\@setref\relax\@undefined{#1}}
+\newlabel{tab:lit_matrix}{{1}{3}{Structured positioning matrix comparing representative prior work and MT-BA-SSL}{table.caption.4}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {2}{\ignorespaces Verified HAM10000 class distribution across the archived image-level split CSVs ($N=10{,}015$).}}{3}{table.caption.6}\protected@file@percent }
+\newlabel{tab:dataset}{{2}{3}{Verified HAM10000 class distribution across the archived image-level split CSVs ($N=10{,}015$)}{table.caption.6}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {3}Materials, Data Audit, and Partitioning}{3}{section.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Dataset Provenance.}{3}{section*.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Leakage Audit and Corrected Split Protocol.}{3}{section*.7}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {1}{\ignorespaces Verified MT-BA-SSL architecture comparing legacy v1 against audit-corrected v2 (single-sigmoid Dice, true EMA teacher, matched-capacity $[16,32,64,128]$ option, ReLU + \texttt  {BatchNorm1d} classification head, zero-padded Sobel operator).}}{4}{figure.caption.9}\protected@file@percent }
+\newlabel{fig:arch}{{1}{4}{Verified MT-BA-SSL architecture comparing legacy v1 against audit-corrected v2 (single-sigmoid Dice, true EMA teacher, matched-capacity $[16,32,64,128]$ option, ReLU + \texttt {BatchNorm1d} classification head, zero-padded Sobel operator)}{figure.caption.9}{}}
+\@writefile{toc}{\contentsline {paragraph}{Preprocessing and Spatial Alignment.}{4}{section*.8}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {4}Proposed MT-BA-SSL Framework (Verified Architecture and Corrections)}{4}{section.4}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {2}{\ignorespaces Analytic comparison of pseudo-label confidence weighting functions (a) and decay-rate $\gamma $ sensitivity showing clamp activation relative to $\beta _{\min }=0.20$ (b).}}{5}{figure.caption.13}\protected@file@percent }
+\newlabel{fig:entropy}{{2}{5}{Analytic comparison of pseudo-label confidence weighting functions (a) and decay-rate $\gamma $ sensitivity showing clamp activation relative to $\beta _{\min }=0.20$ (b)}{figure.caption.13}{}}
+\@writefile{toc}{\contentsline {paragraph}{MultiTaskUNet.}{5}{section*.10}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Differentiable Sobel Boundary Dice Loss.}{5}{section*.11}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Continuous Shannon-Entropy Confidence Weighting.}{5}{section*.12}\protected@file@percent }
+\citation{hwang1981topsis}
+\@writefile{toc}{\contentsline {paragraph}{Double-Sigmoid Correction and Joint Objective (v2).}{6}{section*.14}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {5}Audit-Verified Results and Legacy Benchmark Records}{6}{section.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.1}Architectural Complexity and Backbone Selection Audit}{6}{subsection.5.1}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {3}{\ignorespaces Verified model complexity and CPU latency (4 threads, PyTorch 2.16.0+cpu, batch size 1, $192\times 192$).}}{7}{table.caption.16}\protected@file@percent }
+\newlabel{tab:complexity}{{3}{7}{Verified model complexity and CPU latency (4 threads, PyTorch 2.16.0+cpu, batch size 1, $192\times 192$)}{table.caption.16}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {3}{\ignorespaces (a) Verified parameter counts exposing the 4.03$\times $ capacity mismatch in legacy comparisons. (b) Audit of backbone selection rankings comparing recomputed Shannon-entropy TOPSIS, Notebook 04 manual weighted sum, and original PDF Table 6.}}{7}{figure.caption.17}\protected@file@percent }
+\newlabel{fig:complexity}{{3}{7}{(a) Verified parameter counts exposing the 4.03$\times $ capacity mismatch in legacy comparisons. (b) Audit of backbone selection rankings comparing recomputed Shannon-entropy TOPSIS, Notebook 04 manual weighted sum, and original PDF Table 6}{figure.caption.17}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.2}Historical Validation vs.\ Test Records (Uncontrolled Legacy Protocol)}{7}{subsection.5.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.3}Authoritative Classification Performance Audit}{7}{subsection.5.3}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {4}{\ignorespaces Stored historical validation Dice (a) and Boundary F1 (b) across annotation fractions ($n=1{,}502$, image-level split). Legacy MT-BA-SSL v1 used 7.92M params, $\mathrm  {lr}=3\times 10^{-4}$, 50 epochs, double-sigmoid Dice bug, and no EMA.}}{8}{figure.caption.18}\protected@file@percent }
+\newlabel{fig:leff}{{4}{8}{Stored historical validation Dice (a) and Boundary F1 (b) across annotation fractions ($n=1{,}502$, image-level split). Legacy MT-BA-SSL v1 used 7.92M params, $\mathrm {lr}=3\times 10^{-4}$, 50 epochs, double-sigmoid Dice bug, and no EMA}{figure.caption.18}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {5}{\ignorespaces Audit comparison showing actual stored validation metrics (blue), actual stored test metrics (teal), and original PDF Table 7 ``validation'' entries (red).}}{8}{figure.caption.19}\protected@file@percent }
+\newlabel{fig:valtest}{{5}{8}{Audit comparison showing actual stored validation metrics (blue), actual stored test metrics (teal), and original PDF Table 7 ``validation'' entries (red)}{figure.caption.19}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.4}Exploratory 7-Sample Demo Diagnostics (Non-Benchmark)}{8}{subsection.5.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {6}Discussion, Limitations, and Research Prototype}{8}{section.6}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Research Prototype.}{8}{section*.25}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {4}{\ignorespaces Traceable historical stored validation ($n=1{,}502$) and test ($n=1{,}503$) segmentation records (\emph  {legacy image-level split; single seed 42; NOT controlled v2 comparisons}).}}{9}{table.caption.20}\protected@file@percent }
+\newlabel{tab:historical_seg}{{4}{9}{Traceable historical stored validation ($n=1{,}502$) and test ($n=1{,}503$) segmentation records (\emph {legacy image-level split; single seed 42; NOT controlled v2 comparisons})}{table.caption.20}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {5}{\ignorespaces Authoritative per-class classification metrics from \texttt  {phase8\_\allowbreak  test\_\allowbreak  multitask\_\allowbreak  disease\_\allowbreak  metrics.json} (legacy v1, $n=1{,}503$).}}{9}{table.caption.21}\protected@file@percent }
+\newlabel{tab:cls}{{5}{9}{Authoritative per-class classification metrics from \texttt {phase8\_\allowbreak test\_\allowbreak multitask\_\allowbreak disease\_\allowbreak metrics.json} (legacy v1, $n=1{,}503$)}{table.caption.21}{}}
+\@writefile{toc}{\contentsline {paragraph}{Key Limitations.}{9}{section*.26}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {7}Conclusion}{9}{section.7}\protected@file@percent }
+\citation{tschandl2018ham10000}
+\@writefile{lof}{\contentsline {figure}{\numberline {6}{\ignorespaces Authoritative 7$\times $7 confusion matrix (a) and per-class Sensitivity (95\% Wilson CI), F1, and OvR ROC-AUC (b) for the legacy MT-BA-SSL v1 auxiliary head ($n=1{,}503$).}}{10}{figure.caption.22}\protected@file@percent }
+\newlabel{fig:cls}{{6}{10}{Authoritative 7$\times $7 confusion matrix (a) and per-class Sensitivity (95\% Wilson CI), F1, and OvR ROC-AUC (b) for the legacy MT-BA-SSL v1 auxiliary head ($n=1{,}503$)}{figure.caption.22}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {7}{\ignorespaces Exploratory diagnostic on the 7 included demo images (\emph  {not} full HAM10000 validation): boundary exclusion across thresholds and band widths (a) and model comparison at $\tau =0.90$, $w=2$ px (b).}}{10}{figure.caption.23}\protected@file@percent }
+\newlabel{fig:demo_edge}{{7}{10}{Exploratory diagnostic on the 7 included demo images (\emph {not} full HAM10000 validation): boundary exclusion across thresholds and band widths (a) and model comparison at $\tau =0.90$, $w=2$ px (b)}{figure.caption.23}{}}
+\@writefile{toc}{\contentsline {paragraph}{Ethics Approval and Data Provenance.}{10}{section*.28}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Clinical Validation Disclaimer.}{10}{section*.29}\protected@file@percent }
+\bibstyle{plainnat}
+\bibdata{../bibliography/references}
+\bibcite{chen2018deeplabv3plus}{{1}{2018}{{Chen et~al.}}{{Chen, Zhu, Papandreou, Schroff, and Adam}}}
+\bibcite{chu2021weaklesionmtl}{{2}{2021}{{Chu et~al.}}{{Chu, Li, Vo, Summers, and Sizikova}}}
+\@writefile{lof}{\contentsline {figure}{\numberline {8}{\ignorespaces Qualitative verification of actual legacy checkpoints on 4 included demo images (green = GT, red dashed = FixMatch-10\%, cyan = MT-BA-SSL-10\% v1).}}{11}{figure.caption.24}\protected@file@percent }
+\newlabel{fig:demo_qual}{{8}{11}{Qualitative verification of actual legacy checkpoints on 4 included demo images (green = GT, red dashed = FixMatch-10\%, cyan = MT-BA-SSL-10\% v1)}{figure.caption.24}{}}
+\@writefile{toc}{\contentsline {paragraph}{Funding and Competing Interests.}{11}{section*.30}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Author Contributions.}{11}{section*.31}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Data and Code Availability.}{11}{section*.32}\protected@file@percent }
+\bibcite{codella2019isic2018}{{3}{2019}{{Codella et~al.}}{{Codella, Rotemberg, Tschandl, Celebi, Dusza, Gutman, Helba, Kalloo, Liopyris, Marchetti, Kittler, and Halpern}}}
+\bibcite{bfa2025patcog}{{4}{2026}{{Huang et~al.}}{{Huang, Li, Guo, Mei, Han, Wang, and Wang}}}
+\bibcite{hwang1981topsis}{{5}{1981}{{Hwang and Yoon}}{{}}}
+\bibcite{lee2013pseudolabel}{{6}{2013}{{Lee}}{{}}}
+\bibcite{li2024cac}{{7}{2024}{{Li et~al.}}{{Li, Lian, Luo, and Li}}}
+\bibcite{lin2017fpn}{{8}{2017}{{Lin et~al.}}{{Lin, Doll{\'a}r, Girshick, He, Hariharan, and Belongie}}}
+\bibcite{lu2023upc}{{9}{2023}{{Lu et~al.}}{{Lu, Yin, Fu, and Yang}}}
+\bibcite{luo2021dtc}{{10}{2021}{{Luo et~al.}}{{Luo, Chen, Song, and Wang}}}
+\bibcite{oktay2018attentionunet}{{11}{2018}{{Oktay et~al.}}{{Oktay, Schlemper, Le~Folgoc, Lee, Heinrich, Misawa, Mori, McDonagh, Hammerla, Kainz, Glocker, and Rueckert}}}
+\bibcite{ouali2020cct}{{12}{2020}{{Ouali et~al.}}{{Ouali, Hudelot, and Tami}}}
+\bibcite{ronneberger2015unet}{{13}{2015}{{Ronneberger et~al.}}{{Ronneberger, Fischer, and Brox}}}
+\bibcite{sohn2020fixmatch}{{14}{2020}{{Sohn et~al.}}{{Sohn, Berthelot, Carlini, Zhang, Zhang, Raffel, Cubuk, Kurakin, and Li}}}
+\bibcite{tarvainen2017meanteacher}{{15}{2017}{{Tarvainen and Valpola}}{{}}}
+\bibcite{tschandl2018ham10000}{{16}{2018}{{Tschandl et~al.}}{{Tschandl, Rosendahl, and Kittler}}}
+\bibcite{vanengelen2020survey}{{17}{2020}{{van Engelen and Hoos}}{{}}}
+\bibcite{wang2026segman}{{18}{2026}{{Wang et~al.}}{{Wang, Zhang, and Li}}}
+\bibcite{xie2020mbdcnn}{{19}{2020}{{Xie et~al.}}{{Xie, Zhang, Xia, and Shen}}}
+\bibcite{yu2019uamt}{{20}{2019}{{Yu et~al.}}{{Yu, Wang, Li, Fu, and Heng}}}
+\gdef \@abspage@last{13}
