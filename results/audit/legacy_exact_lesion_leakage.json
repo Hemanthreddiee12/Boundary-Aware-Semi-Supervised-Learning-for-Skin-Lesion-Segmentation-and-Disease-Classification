@@ -1,0 +1,45 @@
+{
+  "source": "ISIC2018_Task3_Training_LesionGroupings.csv (official ISIC Archive S3)",
+  "total_images": 10015,
+  "unique_lesions": 7470,
+  "legacy_train_images": 7010,
+  "legacy_train_lesions": 5701,
+  "legacy_val_images": 1502,
+  "legacy_val_lesions": 1447,
+  "legacy_test_images": 1503,
+  "legacy_test_lesions": 1434,
+  "train_val_lesion_overlap": 516,
+  "train_test_lesion_overlap": 522,
+  "val_test_lesion_overlap": 141,
+  "val_images_leaked_from_train": 538,
+  "test_images_leaked_from_train": 550,
+  "test_images_leaked_from_train_or_val": 635,
+  "test_pct_leaked_from_train": 36.59,
+  "test_pct_leaked_from_train_or_val": 42.25,
+  "val_pct_leaked_from_train": 35.82,
+  "anomalous_masks_excluded": [
+    "ISIC_0024975",
+    "ISIC_0026042",
+    "ISIC_0029819",
+    "ISIC_0030520",
+    "ISIC_0030639"
+  ],
+  "external_image_id_overlap": {
+    "ISBI2016_ISIC_Part1_Test": {
+      "masks": 379,
+      "overlap_with_HAM10000": 0
+    },
+    "ISIC2018_Task1_Test": {
+      "masks": 1000,
+      "overlap_with_HAM10000": 0
+    },
+    "ISIC2018_Task1_Training": {
+      "masks": 2594,
+      "overlap_with_HAM10000": 0
+    },
+    "ISIC2018_Task1_Validation": {
+      "masks": 100,
+      "overlap_with_HAM10000": 0
+    }
+  }
+}

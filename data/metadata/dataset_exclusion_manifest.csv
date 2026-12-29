@@ -1,0 +1,6 @@
+image_id,lesion_id,class,mask_area,mask_ratio,diagnosis_confirm_type,decision,reason,policy
+ISIC_0024975,HAM_0003276,NV,267694,0.991459,histopathology,RETAIN_FLAGGED_FOR_VISUAL_QC,Extreme large lesion (>99% frame),pre_training_annotation_quality_only
+ISIC_0026042,HAM_0007000,BKL,270000,1.0,single image expert consensus,EXCLUDE,"Degenerate full-frame mask (mask_ratio=1.0, 0 background pixels; undefined boundary)",pre_training_annotation_quality_only
+ISIC_0029819,HAM_0007586,MEL,270000,1.0,histopathology,EXCLUDE,"Degenerate full-frame mask (mask_ratio=1.0, 0 background pixels; undefined boundary)",pre_training_annotation_quality_only
+ISIC_0030520,HAM_0003221,NV,1335,0.004944,histopathology,RETAIN_FLAGGED_FOR_VISUAL_QC,Extreme small lesion (<0.5% frame),pre_training_annotation_quality_only
+ISIC_0030639,HAM_0000815,NV,1041,0.003856,histopathology,RETAIN_FLAGGED_FOR_VISUAL_QC,Extreme small lesion (<0.5% frame),pre_training_annotation_quality_only

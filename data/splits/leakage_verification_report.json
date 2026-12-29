@@ -1,0 +1,57 @@
+{
+  "seed": 42,
+  "total_images": 10013,
+  "total_unique_lesions": 7468,
+  "train_images": 7006,
+  "train_lesions": 5227,
+  "val_images": 1504,
+  "val_lesions": 1122,
+  "test_images": 1503,
+  "test_lesions": 1119,
+  "lesion_overlap_train_val": 0,
+  "lesion_overlap_train_test": 0,
+  "lesion_overlap_val_test": 0,
+  "strictly_nested_ssl_subsets": true,
+  "ssl_counts": {
+    "labeled_05": {
+      "images": 347,
+      "lesions": 262
+    },
+    "unlabeled_95": {
+      "images": 6659,
+      "lesions": 4965
+    },
+    "labeled_10": {
+      "images": 704,
+      "lesions": 523
+    },
+    "unlabeled_90": {
+      "images": 6302,
+      "lesions": 4704
+    },
+    "labeled_20": {
+      "images": 1406,
+      "lesions": 1045
+    },
+    "unlabeled_80": {
+      "images": 5600,
+      "lesions": 4182
+    },
+    "labeled_30": {
+      "images": 2098,
+      "lesions": 1567
+    },
+    "unlabeled_70": {
+      "images": 4908,
+      "lesions": 3660
+    },
+    "labeled_50": {
+      "images": 3493,
+      "lesions": 2613
+    },
+    "unlabeled_50": {
+      "images": 3513,
+      "lesions": 2614
+    }
+  }
+}
