@@ -1,0 +1,21 @@
+\begin{table}[t]
+\centering
+\caption{Verified lesion-disjoint HAM10000 cohort distribution ($N=10{,}013$ clean images; $7{,}468$ unique lesions; 2 degenerate full-frame masks excluded).}
+\label{tab:corrected_cohort}
+\small\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}lcrrrrrrrr@{}}
+\toprule
+Disease & Code & Images & Lesions & Train & Val & Test & Labeled 10\% & Unlabeled 90\% & Ratio vs.\ NV \\
+\midrule
+Actinic keratosis / IEC & AKIEC & 327 & 228 & 226 & 51 & 50 & 26 & 200 & 20.50:1 \\
+Basal cell carcinoma & BCC & 514 & 327 & 358 & 78 & 78 & 37 & 321 & 13.04:1 \\
+Benign keratosis-like & BKL & 1,098 & 726 & 768 & 165 & 165 & 76 & 692 & 6.11:1 \\
+Dermatofibroma & DF & 115 & 73 & 81 & 17 & 17 & 6 & 75 & 58.30:1 \\
+Melanoma & MEL & 1,112 & 613 & 781 & 166 & 165 & 79 & 702 & 6.03:1 \\
+Melanocytic nevus & NV & 6,705 & 5,403 & 4,692 & 1,006 & 1,007 & 469 & 4,223 & 1.00:1 \\
+Vascular lesion & VASC & 142 & 98 & 100 & 21 & 21 & 11 & 89 & 47.22:1 \\
+\midrule
+\textbf{Total} & -- & \textbf{10,013} & \textbf{7,468} & \textbf{7,006} & \textbf{1,504} & \textbf{1,503} & \textbf{704} & \textbf{6,302} & \textbf{58.30:1} \\
+\bottomrule
+\end{tabular}%}
+\end{table}

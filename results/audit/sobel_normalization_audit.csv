@@ -1,0 +1,7 @@
+formulation,norm_mode,dice_mode,identical_binary,identical_fractional,shift_1px,shift_2px,shift_5px,dilated_1px,eroded_1px,empty_pair,full_pair,small_5px_disk,border_touch_vs_empty,border_touch_identity,ms_per_iter_b4,all_grads_finite
+legacy_eps + linear,legacy_eps,linear,0.147864,0.65453,0.347889,0.637375,0.852794,0.654911,0.654398,0.95857,0.95857,0.388089,0.996636,0.034492,46.752,True
+legacy_eps + squared,legacy_eps,squared,0.0,0.0,0.234734,0.574452,0.827251,0.59567,0.595671,0.0,0.0,0.0,0.9964,0.0,24.474,True
+safe_zero + linear,safe_zero,linear,0.128174,0.646956,0.332941,0.629314,0.84992,0.647395,0.646592,0.0,0.0,0.197684,0.997058,0.001649,55.811,True
+safe_zero + squared,safe_zero,squared,0.0,0.0,0.234871,0.574817,0.827855,0.596037,0.59604,0.0,0.0,0.0,0.997053,0.0,28.685,True
+floor_sub + linear,floor_sub,linear,0.128312,0.647161,0.333087,0.629454,0.849975,0.647566,0.646761,0.0,0.0,0.197833,0.997057,0.001963,28.222,True
+floor_sub + squared,floor_sub,squared,0.0,0.0,0.234918,0.57491,0.827891,0.596168,0.596169,0.0,0.0,0.0,0.997052,0.0,30.391,True

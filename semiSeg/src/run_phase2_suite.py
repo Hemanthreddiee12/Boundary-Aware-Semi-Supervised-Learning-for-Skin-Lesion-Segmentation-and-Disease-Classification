@@ -346,7 +346,7 @@ def train_supervised_run(
                             l_cls = crit_focal(c_log, c)
                             loss = l_seg + cfg.get("cls_weight", 0.2) * l_cls
                         else:
-                            loss, _ = crit_mt(s_log, c_log, y, c)
+                            loss, _ = crit_mt(seg_logits=s_log, target_masks=y, cls_logits=c_log, target_labels=c)
                 else:
                     loss = crit_seg(model(x), y)
             if scaler is not None:

@@ -1,0 +1,5 @@
+padding_mode,full_mask_total_edge_sum,full_mask_outer_border_edge_sum,border_touch_total_edge_sum,border_touch_outer_frame_edge_sum
+zero,764.0,764.0,505.5158,170.5811
+reflect,0.0,0.0,338.9347,4.0
+replicate,0.0,0.0,338.9347,4.0
+valid,0.0,0.0,334.9347,0.0
